@@ -86,6 +86,14 @@ import {
   ChevronRight,
   Volume2,
   MonitorUp,
+  Video,
+  Disc,
+  Square,
+  FileText,
+  Mic,
+  MicOff,
+  AlertCircle,
+  Trash2,
 } from 'lucide-react';
 
 // 1. DOKTRIN 1: State Default Callsign/NRP wajib "" (string kosong)
@@ -618,6 +626,8 @@ function LiveKitHeaderHUD({
   lowBandwidthMode,
   localGps,
   onOpenQrModal,
+  recordingState,
+  voiceState,
 }) {
   const connectionState = useConnectionState();
   const participants = useParticipants();
@@ -676,6 +686,28 @@ function LiveKitHeaderHUD({
             {lowBandwidthMode && (
               <span className="px-2 py-0.5 rounded bg-amber-950/90 border border-amber-400/60 text-[10px] font-bold text-amber-300 tracking-wider uppercase shrink-0">
                 VOICE-ONLY
+              </span>
+            )}
+
+            {/* BADGE STATUS PEREKAMAN AUDIO RAPAT (HEMAT UKURAN FILE) */}
+            {recordingState?.isRecording && (
+              <span
+                className="px-2 py-0.5 rounded bg-red-950/90 border border-red-500/80 text-[10px] font-mono font-bold text-red-200 tracking-wider uppercase shrink-0 animate-pulse flex items-center gap-1.5"
+                title="Perekaman Audio Rapat Sedang Berjalan (Kompresi Ringan 28 kbps, Audio Only)"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-red-500 shadow-[0_0_6px_#ef4444]" />
+                <span>REC AUDIO {recordingState.durationText} ({recordingState.estimatedSizeText})</span>
+              </span>
+            )}
+
+            {/* BADGE STATUS TRANSKRIPSI SUARA (VOICE-TO-TEXT id-ID) */}
+            {voiceState?.isListening && (
+              <span
+                className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-cyan-950/90 border border-cyan-400/70 text-[10px] font-mono font-bold text-cyan-200 tracking-wider uppercase shrink-0"
+                title="Transkripsi Suara Bahasa Indonesia (id-ID) Aktif"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping" />
+                <span>VTT id-ID</span>
               </span>
             )}
           </div>
@@ -1083,6 +1115,880 @@ function RealTimeParticipantsModal({ isOpen, onClose, roomName, localGps, localC
 
 /**
  * ============================================================================
+ * HOOK PEREKAM AUDIO RAPAT DENGAN UKURAN PALING KECIL (AUDIO ONLY)
+ * - Merekam HANYA audio rapat (microphone lokal + audio peserta WebRTC LiveKit)
+ * - Menggunakan MediaRecorder khusus audio dengan bitrate rendah (28 kbps)
+ * - Bebas dari kamera / video layar (video: false)
+ * - Menyimpan berkas audio (.webm / .m4a / .ogg)
+ * ============================================================================
+ */
+function useMeetingAudioRecorder({ roomName, room }) {
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [recordedData, setRecordedData] = useState(null);
+  const [showResultModal, setShowResultModal] = useState(false);
+  const [recorderError, setRecorderError] = useState(null);
+  const [micActive, setMicActive] = useState(false);
+
+  const mediaRecorderRef = useRef(null);
+  const audioContextRef = useRef(null);
+  const localMicStreamRef = useRef(null);
+  const chunksRef = useRef([]);
+  const timerIntervalRef = useRef(null);
+  const startTimeRef = useRef(0);
+
+  const isSupported =
+    typeof window !== 'undefined' &&
+    typeof MediaRecorder !== 'undefined' &&
+    Boolean(navigator.mediaDevices?.getUserMedia);
+
+  const getSupportedAudioMimeType = () => {
+    if (typeof MediaRecorder === 'undefined') return { mime: '', ext: 'webm' };
+    const candidates = [
+      { mime: 'audio/webm;codecs=opus', ext: 'webm' },
+      { mime: 'audio/webm', ext: 'webm' },
+      { mime: 'audio/ogg;codecs=opus', ext: 'ogg' },
+      { mime: 'audio/ogg', ext: 'ogg' },
+      { mime: 'audio/mp4;codecs=mp4a.40.2', ext: 'm4a' },
+      { mime: 'audio/mp4', ext: 'm4a' },
+      { mime: 'audio/aac', ext: 'aac' },
+    ];
+    for (const c of candidates) {
+      if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c.mime)) {
+        return c;
+      }
+    }
+    return { mime: '', ext: 'webm' };
+  };
+
+  const startRecording = useCallback(async () => {
+    setRecorderError(null);
+
+    if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined') {
+      setRecorderError(
+        'Perangkat atau browser Anda tidak mendukung perekaman audio MediaRecorder.'
+      );
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setRecorderError(
+        'Perangkat atau browser tidak mendukung akses mikrofon getUserMedia.'
+      );
+      return;
+    }
+
+    try {
+      // 1. Ambil stream audio mikrofon lokal (TIDAK menyalakan kamera: video false)
+      let micStream = null;
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+          video: false, // JAMINAN: Kinerja khusus audio tanpa kamera
+        });
+        localMicStreamRef.current = micStream;
+        setMicActive(true);
+      } catch (micErr) {
+        setMicActive(false);
+        if (
+          micErr.name === 'NotAllowedError' ||
+          micErr.name === 'PermissionDeniedError' ||
+          micErr.message?.includes('Permission denied')
+        ) {
+          setRecorderError(
+            'Izin mikrofon ditolak oleh browser/sistem. Harap izinkan akses mikrofon di pengaturan browser untuk merekam audio rapat.'
+          );
+          return;
+        } else if (micErr.name === 'NotFoundError' || micErr.name === 'DevicesNotFoundError') {
+          setRecorderError(
+            'Perangkat mikrofon tidak ditemukan di sistem Anda.'
+          );
+          return;
+        }
+        throw micErr;
+      }
+
+      // 2. Gabungkan stream mikrofon lokal & track audio peserta rapat (LiveKit WebRTC)
+      let recordStream = micStream;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          const audioCtx = new AudioCtx();
+          audioContextRef.current = audioCtx;
+          const dest = audioCtx.createMediaStreamDestination();
+
+          // Hubungkan mikrofon lokal
+          const micSource = audioCtx.createMediaStreamSource(micStream);
+          micSource.connect(dest);
+
+          // Hubungkan audio track dari remote participants LiveKit jika tersedia
+          if (room?.remoteParticipants) {
+            room.remoteParticipants.forEach((p) => {
+              p.audioTrackPublications?.forEach((pub) => {
+                if (pub.track?.mediaStreamTrack) {
+                  try {
+                    const remoteStream = new MediaStream([pub.track.mediaStreamTrack]);
+                    const remoteSource = audioCtx.createMediaStreamSource(remoteStream);
+                    remoteSource.connect(dest);
+                  } catch (trackMixErr) {
+                    console.warn('Gagal mem-mix audio remote peserta:', trackMixErr);
+                  }
+                }
+              });
+            });
+          }
+
+          if (dest.stream?.getAudioTracks().length > 0) {
+            recordStream = dest.stream;
+          }
+        }
+      } catch (mixErr) {
+        console.warn('Web Audio API mix gagal, menggunakan mic stream langsung:', mixErr);
+        recordStream = micStream;
+      }
+
+      chunksRef.current = [];
+      const selectedType = getSupportedAudioMimeType();
+
+      // Bitrate rendah khusus audio: 28000 bps (sangat hemat ukuran file!)
+      const recorderOptions = {
+        audioBitsPerSecond: 28000,
+      };
+      if (selectedType.mime) {
+        recorderOptions.mimeType = selectedType.mime;
+      }
+
+      const recorder = new MediaRecorder(recordStream, recorderOptions);
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) {
+          chunksRef.current.push(e.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        clearInterval(timerIntervalRef.current);
+        const mime = selectedType.mime || 'audio/webm';
+        const blob = new Blob(chunksRef.current, { type: mime });
+        const url = URL.createObjectURL(blob);
+
+        const totalBytes = blob.size;
+        let sizeText = `${(totalBytes / 1024).toFixed(1)} KB`;
+        if (totalBytes >= 1024 * 1024) {
+          sizeText = `${(totalBytes / (1024 * 1024)).toFixed(2)} MB`;
+        }
+
+        const durationSeconds = Math.max(1, Math.floor((Date.now() - startTimeRef.current) / 1000));
+        const mins = String(Math.floor(durationSeconds / 60)).padStart(2, '0');
+        const secs = String(durationSeconds % 60).padStart(2, '0');
+        const durationText = `${mins}:${secs}`;
+
+        const dateTag = new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14);
+        const ext = selectedType.ext || 'webm';
+        const fileName = `VIDCOMM_AUDIO_${roomName || 'RAPAT'}_${dateTag}.${ext}`;
+
+        setRecordedData({
+          blob,
+          url,
+          sizeText,
+          fileName,
+          durationText,
+          mimeType: mime,
+          ext,
+          recordedAt: new Date().toLocaleString('id-ID'),
+        });
+        setShowResultModal(true);
+        setIsRecording(false);
+        setMicActive(false);
+
+        // Hentikan micStream tracks
+        if (localMicStreamRef.current) {
+          localMicStreamRef.current.getTracks().forEach((t) => t.stop());
+          localMicStreamRef.current = null;
+        }
+
+        // Tutup audio context
+        if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+          try {
+            audioContextRef.current.close();
+          } catch {}
+          audioContextRef.current = null;
+        }
+      };
+
+      recorder.start(1000);
+      startTimeRef.current = Date.now();
+      setIsRecording(true);
+      setRecordingSeconds(0);
+
+      timerIntervalRef.current = setInterval(() => {
+        setRecordingSeconds((prev) => prev + 1);
+      }, 1000);
+    } catch (err) {
+      console.error('Perekaman audio rapat gagal dimulai:', err);
+      setRecorderError(
+        err.message || 'Gagal memulai perekaman audio rapat. Pastikan izin mikrofon telah diberikan.'
+      );
+      setIsRecording(false);
+      setMicActive(false);
+    }
+  }, [roomName, room]);
+
+  const stopRecording = useCallback(() => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch (err) {
+        console.warn('Gagal menghentikan mediaRecorder audio:', err);
+      }
+    }
+    clearInterval(timerIntervalRef.current);
+    setIsRecording(false);
+  }, []);
+
+  const dismissResultModal = useCallback(() => {
+    setShowResultModal(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearInterval(timerIntervalRef.current);
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {}
+      }
+      if (localMicStreamRef.current) {
+        localMicStreamRef.current.getTracks().forEach((t) => t.stop());
+      }
+      if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+        try {
+          audioContextRef.current.close();
+        } catch {}
+      }
+    };
+  }, []);
+
+  const formattedMins = String(Math.floor(recordingSeconds / 60)).padStart(2, '0');
+  const formattedSecs = String(recordingSeconds % 60).padStart(2, '0');
+  const durationText = `${formattedMins}:${formattedSecs}`;
+
+  // Estimasi ukuran file saat audio berjalan (~3.5 KB/detik pada bitrate 28 kbps)
+  const estBytes = recordingSeconds * 3500;
+  let estimatedSizeText = `${(estBytes / 1024).toFixed(0)} KB`;
+  if (estBytes >= 1024 * 1024) {
+    estimatedSizeText = `${(estBytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  return {
+    isSupported,
+    isRecording,
+    recordingSeconds,
+    durationText,
+    estimatedSizeText,
+    recordedData,
+    showResultModal,
+    recorderError,
+    setRecorderError,
+    micActive,
+    startRecording,
+    stopRecording,
+    dismissResultModal,
+  };
+}
+
+/**
+ * ============================================================================
+ * HOOK VOICE-TO-TEXT TRANSKRIPSI UCAPAN REAL-TIME BAHASA INDONESIA (id-ID)
+ * (Timestamp, format taktis, salin clipboard, dan unduh berkas .txt)
+ * ============================================================================
+ */
+function useVoiceToText({ localCallsign, roomName }) {
+  const [isSupported, setIsSupported] = useState(true);
+  const [isListening, setIsListening] = useState(false);
+  const [interimText, setInterimText] = useState('');
+  const [transcriptList, setTranscriptList] = useState([]);
+  const [copyStatus, setCopyStatus] = useState('');
+  const [speechError, setSpeechError] = useState(null);
+
+  const recognitionRef = useRef(null);
+  const shouldListenRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      setIsSupported(false);
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'id-ID';
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        setIsListening(true);
+        setSpeechError(null);
+      };
+
+      recognition.onerror = (event) => {
+        if (event.error === 'no-speech' || event.error === 'aborted') {
+          return;
+        }
+
+        console.warn('Web Speech API error:', event.error);
+        if (event.error === 'not-allowed') {
+          setSpeechError(
+            'Izin mikrofon untuk transkripsi suara ditolak di browser. Mohon izinkan mikrofon.'
+          );
+          shouldListenRef.current = false;
+          setIsListening(false);
+        } else if (event.error === 'network') {
+          setSpeechError('Koneksi layanan transkripsi terputus. Mencoba menghubungkan kembali...');
+        } else {
+          setSpeechError(`Kendala pengenalan suara: ${event.error}`);
+        }
+      };
+
+      recognition.onresult = (event) => {
+        let currentInterim = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const item = event.results[i];
+          const text = item[0]?.transcript || '';
+          if (item.isFinal) {
+            const cleanText = text.trim();
+            if (cleanText) {
+              const now = new Date();
+              const timeStr = now.toLocaleTimeString('id-ID', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+              });
+              setTranscriptList((prev) => [
+                ...prev,
+                {
+                  id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                  timestamp: timeStr,
+                  speaker: localCallsign || 'PERSONEL',
+                  text: cleanText,
+                },
+              ]);
+            }
+          } else {
+            currentInterim += text;
+          }
+        }
+        setInterimText(currentInterim);
+      };
+
+      recognition.onend = () => {
+        if (shouldListenRef.current) {
+          try {
+            recognition.start();
+          } catch {
+            setIsListening(false);
+          }
+        } else {
+          setIsListening(false);
+          setInterimText('');
+        }
+      };
+
+      recognitionRef.current = recognition;
+    } catch (err) {
+      console.warn('SpeechRecognition init failed:', err);
+      setIsSupported(false);
+    }
+
+    return () => {
+      shouldListenRef.current = false;
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.abort();
+        } catch {}
+      }
+    };
+  }, [localCallsign]);
+
+  const startListening = useCallback(() => {
+    setSpeechError(null);
+    if (!isSupported || !recognitionRef.current) {
+      setSpeechError(
+        'Browser atau perangkat ini belum mendukung Web Speech API bawaan. Disarankan menggunakan Google Chrome atau Microsoft Edge.'
+      );
+      return;
+    }
+    shouldListenRef.current = true;
+    try {
+      recognitionRef.current.start();
+      setIsListening(true);
+    } catch {
+      setIsListening(true);
+    }
+  }, [isSupported]);
+
+  const stopListening = useCallback(() => {
+    shouldListenRef.current = false;
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {}
+    }
+    setIsListening(false);
+    setInterimText('');
+  }, []);
+
+  const toggleListening = useCallback(() => {
+    if (isListening) {
+      stopListening();
+    } else {
+      startListening();
+    }
+  }, [isListening, startListening, stopListening]);
+
+  const getFormattedTranscript = useCallback(() => {
+    const timestampStr = new Date().toLocaleString('id-ID');
+    const header = [
+      '================================================================',
+      'TACTICAL VIDCOMM DISKOMLEKAU — TRANSKRIP RAPAT ELEKTRONIK',
+      `RUANG RAPAT    : ${roomName || 'OPERASI'}`,
+      `WAKTU EXPORT   : ${timestampStr}`,
+      `TOTAL REKAMAN  : ${transcriptList.length} entri ucapan`,
+      'BAHASA         : Bahasa Indonesia (id-ID)',
+      '================================================================',
+      '',
+    ].join('\n');
+
+    const body = transcriptList
+      .map((item) => `[${item.timestamp}] ${item.speaker}: ${item.text}`)
+      .join('\n');
+
+    return `${header}${body}\n\n================================================================\nKLASIFIKASI: TERTUTUP - DISKOMLEKAU\n`;
+  }, [roomName, transcriptList]);
+
+  const handleCopyTranscript = useCallback(async () => {
+    if (transcriptList.length === 0) return;
+    const text = getFormattedTranscript();
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      setCopyStatus('TERSALIN!');
+      setTimeout(() => setCopyStatus(''), 2500);
+    } catch (err) {
+      console.error('Gagal menyalin transkrip:', err);
+    }
+  }, [transcriptList.length, getFormattedTranscript]);
+
+  const handleDownloadTranscript = useCallback(() => {
+    if (transcriptList.length === 0) return;
+    const text = getFormattedTranscript();
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const dateTag = new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14);
+    const filename = `TRANSKRIP_VIDCOMM_${roomName || 'RAPAT'}_${dateTag}.txt`;
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, [transcriptList.length, getFormattedTranscript, roomName]);
+
+  const clearTranscript = useCallback(() => {
+    setTranscriptList([]);
+    setInterimText('');
+  }, []);
+
+  return {
+    isSupported,
+    isListening,
+    interimText,
+    transcriptList,
+    copyStatus,
+    speechError,
+    setSpeechError,
+    startListening,
+    stopListening,
+    toggleListening,
+    handleCopyTranscript,
+    handleDownloadTranscript,
+    clearTranscript,
+  };
+}
+
+/**
+ * ============================================================================
+ * MODAL HASIL REKAMAN AUDIO RAPAT & SIMPAN/UNDUH (AUDIO ONLY - HEMAT UKURAN)
+ * ============================================================================
+ */
+function AudioRecordingResultModal({ isOpen, onClose, recordedData }) {
+  if (!isOpen || !recordedData) return null;
+
+  const handleDownload = () => {
+    if (!recordedData.url) return;
+    const a = document.createElement('a');
+    a.href = recordedData.url;
+    a.download = recordedData.fileName || 'VIDCOMM_AUDIO_REKAMAN.webm';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-slate-900 border border-sky-300/50 rounded-2xl p-5 shadow-[0_0_40px_rgba(56,189,248,0.25)] space-y-4">
+        <div className="flex items-center justify-between border-b border-sky-300/25 pb-2.5">
+          <div className="flex items-center gap-2">
+            <div className="p-2 rounded-lg bg-emerald-950/80 border border-emerald-400/50 text-emerald-300">
+              <Mic className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-xs sm:text-sm font-bold text-sky-300 tracking-wider uppercase">
+                REKAMAN AUDIO SELESAI
+              </h3>
+              <p className="text-[10px] text-cyan-300 font-mono">
+                AUDIO ONLY · HEMAT UKURAN · {recordedData.sizeText}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg bg-blue-950 border border-sky-300/30 text-sky-300 hover:bg-slate-800 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Audio Player Preview */}
+        <div className="p-4 rounded-xl bg-blue-950/60 border border-sky-300/30 space-y-2">
+          <div className="flex items-center justify-between text-xs text-sky-200">
+            <span className="flex items-center gap-1.5 font-bold">
+              <Volume2 className="w-4 h-4 text-cyan-300" />
+              <span>Dengarkan Hasil Rekaman Audio</span>
+            </span>
+            <span className="font-mono text-cyan-300 font-bold">{recordedData.durationText}</span>
+          </div>
+          <audio
+            src={recordedData.url}
+            controls
+            className="w-full accent-cyan-400 rounded-lg"
+          />
+        </div>
+
+        {/* Info Grid */}
+        <div className="grid grid-cols-3 gap-2 text-xs">
+          <div className="bg-blue-950/70 border border-sky-300/25 p-2 rounded-lg text-center">
+            <div className="text-[10px] text-sky-300/80 uppercase font-semibold">DURASI</div>
+            <div className="font-mono font-bold text-sky-100 mt-0.5">{recordedData.durationText}</div>
+          </div>
+          <div className="bg-blue-950/70 border border-sky-300/25 p-2 rounded-lg text-center">
+            <div className="text-[10px] text-cyan-300/80 uppercase font-semibold">UKURAN FILE</div>
+            <div className="font-mono font-bold text-cyan-200 mt-0.5">{recordedData.sizeText}</div>
+          </div>
+          <div className="bg-blue-950/70 border border-sky-300/25 p-2 rounded-lg text-center">
+            <div className="text-[10px] text-sky-300/80 uppercase font-semibold">BITRATE</div>
+            <div className="font-mono font-bold text-emerald-300 mt-0.5">28 kbps</div>
+          </div>
+        </div>
+
+        <div className="text-[11px] text-sky-300/80 font-mono bg-slate-950/60 p-2.5 rounded-lg border border-sky-300/20 truncate">
+          Berkas: <span className="text-cyan-300">{recordedData.fileName}</span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 pt-1">
+          <button
+            type="button"
+            onClick={onClose}
+            className="py-2.5 px-3 rounded-xl bg-blue-950 hover:bg-slate-800 text-sky-300 border border-sky-300/40 text-xs font-bold tracking-wider uppercase cursor-pointer"
+          >
+            TUTUP
+          </button>
+          <button
+            type="button"
+            onClick={handleDownload}
+            className="py-2.5 px-3 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-xs tracking-wider uppercase flex items-center justify-center gap-1.5 cursor-pointer shadow-[0_0_15px_rgba(34,211,238,0.4)]"
+          >
+            <Download className="w-4 h-4" />
+            <span>SIMPAN AUDIO</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * ============================================================================
+ * MODAL PERINGATAN KENDALA REKAM AUDIO / IZIN MIKROFON DITOLAK
+ * ============================================================================
+ */
+function AudioRecorderErrorModal({ isOpen, onClose, errorMessage }) {
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-slate-900 border border-amber-400/50 rounded-2xl p-5 shadow-[0_0_35px_rgba(245,158,11,0.25)] space-y-4">
+        <div className="flex items-center gap-2.5 border-b border-amber-400/25 pb-2.5">
+          <AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />
+          <div>
+            <h3 className="text-xs sm:text-sm font-bold text-amber-300 tracking-wider uppercase">
+              KENDALA REKAM AUDIO RAPAT
+            </h3>
+            <p className="text-[10px] text-amber-200/80">IZIN MIKROFON / MEDIARECORDER</p>
+          </div>
+        </div>
+
+        <div className="p-3 bg-amber-950/40 border border-amber-400/30 rounded-xl text-xs text-amber-100 leading-relaxed space-y-2">
+          <p>{errorMessage}</p>
+          <p className="text-[11px] text-amber-300/90 font-mono">
+            Pastikan Anda telah memberikan izin mikrofon pada ikon gembok/izin di address bar browser agar perekaman audio dapat berjalan.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full py-2.5 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs tracking-wider uppercase cursor-pointer"
+        >
+          SAYA PAHAM
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * ============================================================================
+ * DRAWER / MODAL TRANSKRIPSI VOICE-TO-TEXT (BAHASA INDONESIA id-ID)
+ * ============================================================================
+ */
+function VoiceToTextDrawer({ isOpen, onClose, voiceState, roomName }) {
+  const messagesEndRef = useRef(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [voiceState?.transcriptList?.length, voiceState?.interimText, isOpen]);
+
+  if (!isOpen) return null;
+
+  return (
+    <aside className="absolute top-2 right-2 bottom-2 z-50 w-[calc(100%-1rem)] sm:w-96 md:w-[420px] bg-slate-900/95 backdrop-blur-md border border-cyan-300/40 rounded-xl shadow-[0_0_35px_rgba(2,6,23,0.85)] flex flex-col overflow-hidden">
+      {/* Header */}
+      <div className="shrink-0 px-4 py-3 bg-blue-950/90 border-b border-sky-300/30 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <FileText className="w-4 h-4 text-cyan-300" />
+          <div>
+            <h3 className="text-xs sm:text-sm font-bold text-sky-300 tracking-wider uppercase">
+              TRANSKRIPSI UCAPAN (VTT)
+            </h3>
+            <p className="text-[10px] text-cyan-300 font-mono">
+              BAHASA INDONESIA (id-ID) · ROOM: {roomName}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-sky-300/30 text-sky-200 cursor-pointer"
+          title="Tutup Panel Transkrip"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Action Sub-Bar */}
+      <div className="shrink-0 px-3 py-2 bg-slate-950/70 border-b border-sky-300/20 flex flex-wrap items-center justify-between gap-2">
+        {/* Toggle Listening Button */}
+        <button
+          type="button"
+          onClick={voiceState.toggleListening}
+          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold tracking-wider uppercase transition-colors cursor-pointer ${
+            voiceState.isListening
+              ? 'bg-red-600 hover:bg-red-500 text-white animate-pulse'
+              : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950'
+          }`}
+          title={voiceState.isListening ? 'Hentikan Pendeteksian Suara' : 'Mulai Mendengarkan Suara'}
+        >
+          {voiceState.isListening ? (
+            <>
+              <span className="w-2 h-2 rounded-full bg-white shadow-[0_0_6px_#fff]" />
+              <span>JEDA SUARA</span>
+            </>
+          ) : (
+            <>
+              <Mic className="w-3.5 h-3.5" />
+              <span>MULAI MENDENGAR</span>
+            </>
+          )}
+        </button>
+
+        <div className="flex items-center gap-1.5 ml-auto">
+          {/* Copy Button */}
+          <button
+            type="button"
+            onClick={voiceState.handleCopyTranscript}
+            disabled={voiceState.transcriptList.length === 0}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-950 hover:bg-slate-800 disabled:opacity-40 border border-sky-300/35 text-sky-200 text-[10px] font-bold uppercase transition-colors cursor-pointer"
+            title="Salin Seluruh Transkrip ke Clipboard"
+          >
+            {voiceState.copyStatus ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-cyan-300" />
+                <span className="text-cyan-300">{voiceState.copyStatus}</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5 text-sky-300" />
+                <span>SALIN TEKS</span>
+              </>
+            )}
+          </button>
+
+          {/* Download .txt Button */}
+          <button
+            type="button"
+            onClick={voiceState.handleDownloadTranscript}
+            disabled={voiceState.transcriptList.length === 0}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-950 hover:bg-slate-800 disabled:opacity-40 border border-cyan-300/40 text-cyan-200 text-[10px] font-bold uppercase transition-colors cursor-pointer"
+            title="Unduh Berkas Transkrip Rapat .TXT"
+          >
+            <Download className="w-3.5 h-3.5 text-cyan-300" />
+            <span>UNDUH .TXT</span>
+          </button>
+
+          {/* Clear Button */}
+          <button
+            type="button"
+            onClick={voiceState.clearTranscript}
+            disabled={voiceState.transcriptList.length === 0}
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-950/40 hover:bg-red-900/60 disabled:opacity-40 border border-red-500/30 text-red-300 text-[10px] font-bold uppercase transition-colors cursor-pointer"
+            title="Bersihkan Semua Catatan Transkrip"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>BERSIHKAN</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Body / Transcript Stream */}
+      <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-2.5">
+        {!voiceState.isSupported && (
+          <div className="p-3 bg-amber-950/60 border border-amber-400/50 rounded-xl text-xs text-amber-200 space-y-1">
+            <div className="flex items-center gap-1.5 font-bold text-amber-300">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>BROWSER TIDAK MENDUKUNG WEB SPEECH API</span>
+            </div>
+            <p className="text-[11px] text-amber-200/90 leading-relaxed">
+              Browser ini tidak memiliki dukungan bawaan untuk Web Speech API. Disarankan menggunakan Google Chrome atau Microsoft Edge untuk menikmati fitur Voice-to-Text bahasa Indonesia.
+            </p>
+          </div>
+        )}
+
+        {voiceState.speechError && (
+          <div className="p-2.5 bg-red-950/60 border border-red-500/50 rounded-xl text-xs text-red-200 flex items-start justify-between gap-2">
+            <div className="flex items-start gap-1.5">
+              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+              <p className="text-[11px]">{voiceState.speechError}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => voiceState.setSpeechError(null)}
+              className="text-red-300 hover:text-white"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {voiceState.transcriptList.length === 0 && !voiceState.interimText && (
+          <div className="h-full flex flex-col items-center justify-center text-center px-4 py-8 text-slate-400">
+            <div className="w-12 h-12 rounded-full bg-cyan-950/50 border border-cyan-400/30 flex items-center justify-center mb-3">
+              <Mic className="w-6 h-6 text-cyan-300" />
+            </div>
+            <p className="text-xs font-bold text-sky-200 uppercase tracking-wider">
+              Transkripsi Suara Standby
+            </p>
+            <p className="text-[11px] text-slate-400 mt-1 max-w-xs leading-relaxed">
+              Setiap ucapan dalam Bahasa Indonesia akan otomatis diubah menjadi teks tertulis dengan penanda waktu (timestamp) akurat.
+            </p>
+            {!voiceState.isListening && voiceState.isSupported && (
+              <button
+                type="button"
+                onClick={voiceState.startListening}
+                className="mt-4 px-3.5 py-1.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+              >
+                Aktifkan Sekarang
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* List of Transcripts */}
+        {voiceState.transcriptList.map((item) => (
+          <div
+            key={item.id}
+            className="p-2.5 rounded-lg bg-blue-950/60 border border-sky-300/25 space-y-1 transition-all"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold text-sky-300 tracking-wider uppercase">
+                {item.speaker}
+              </span>
+              <span className="text-[9px] font-mono text-cyan-300 bg-cyan-950/70 px-1.5 py-0.5 rounded border border-cyan-400/30">
+                [{item.timestamp}]
+              </span>
+            </div>
+            <p className="text-xs text-slate-100 leading-relaxed select-text">
+              {item.text}
+            </p>
+          </div>
+        ))}
+
+        {/* Live Interim Speech Bubble */}
+        {voiceState.interimText && (
+          <div className="p-2.5 rounded-lg bg-cyan-950/50 border border-cyan-400/60 text-cyan-200 text-xs italic font-mono flex items-center gap-2 animate-pulse">
+            <span className="w-2 h-2 rounded-full bg-cyan-400 shrink-0" />
+            <span className="select-text">{voiceState.interimText}...</span>
+          </div>
+        )}
+
+        <div ref={messagesEndRef} />
+      </div>
+
+      {/* Footer Info */}
+      <div className="shrink-0 px-3.5 py-2 bg-slate-950/90 border-t border-sky-300/25 flex items-center justify-between text-[10px] font-mono text-sky-300/70">
+        <span>TOTAL: {voiceState.transcriptList.length} ENTRI</span>
+        <span className="text-cyan-300">BAHASA: INDONESIA (id-ID)</span>
+      </div>
+    </aside>
+  );
+}
+
+/**
+ * ============================================================================
  * WORKSPACE UTAMA DI DALAM <LiveKitRoom> (STATE: IN_CALL)
  * Mengimplementasikan Doktrin 1, 2, 3, 4, dan 5 secara terpadu
  * ============================================================================
@@ -1121,6 +2027,13 @@ function InCallWorkspace({
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [showParticipantsModal, setShowParticipantsModal] = useState(false);
   const [showRenameModal, setShowRenameModal] = useState(false);
+  const [isTranscriptOpen, setIsTranscriptOpen] = useState(false);
+
+  // Hook Rekam Audio Rapat Hemat Ukuran File (MediaRecorder Audio Only 28 kbps)
+  const audioRecorder = useMeetingAudioRecorder({ roomName, room });
+
+  // Hook Transkripsi Suara ke Teks Bahasa Indonesia (id-ID)
+  const voiceToText = useVoiceToText({ localCallsign: participantName, roomName });
 
   // State Switch Camera Depan/Belakang (Doktrin 5)
   const [activeCameraId, setActiveCameraId] = useState('');
@@ -1445,6 +2358,8 @@ function InCallWorkspace({
         lowBandwidthMode={lowBandwidthMode}
         localGps={localGps}
         onOpenQrModal={onOpenQrModal}
+        recordingState={audioRecorder}
+        voiceState={voiceToText}
       />
 
       {/* 2. AREA TENGAH: SMART GRID 4 KOTAK (grid-cols-2 grid-rows-2) DENGAN PAGINATION */}
@@ -1532,9 +2447,31 @@ function InCallWorkspace({
           currentName={participantName}
           onConfirmRename={executeParticipantRename}
         />
+
+        {/* MODAL HASIL REKAMAN AUDIO RAPAT (SIMPAN/UNDUH BERKAS AUDIO HEMAT UKURAN) */}
+        <AudioRecordingResultModal
+          isOpen={audioRecorder.showResultModal}
+          onClose={audioRecorder.dismissResultModal}
+          recordedData={audioRecorder.recordedData}
+        />
+
+        {/* MODAL PENANGANAN KENDALA REKAM AUDIO / IZIN MIKROFON DITOLAK */}
+        <AudioRecorderErrorModal
+          isOpen={Boolean(audioRecorder.recorderError)}
+          onClose={() => audioRecorder.setRecorderError(null)}
+          errorMessage={audioRecorder.recorderError}
+        />
+
+        {/* DRAWER / MODAL TRANSKRIPSI SUARA REAL-TIME (VOICE-TO-TEXT id-ID) */}
+        <VoiceToTextDrawer
+          isOpen={isTranscriptOpen}
+          onClose={() => setIsTranscriptOpen(false)}
+          voiceState={voiceToText}
+          roomName={roomName}
+        />
       </div>
 
-      {/* 3. CUSTOM CONTROL BAR (DOKTRIN 1, 4, & 5) */}
+      {/* 3. CUSTOM CONTROL BAR (DOKTRIN 1, 4, & 5 + REKAM VIDEO & VOICE-TO-TEXT) */}
       <div className="shrink-0 bg-blue-950/95 border-t border-sky-300/35 px-2 py-2 sm:px-4 flex items-center justify-between gap-2 z-30">
         <div className="hidden xl:flex items-center gap-2 text-xs text-sky-200 shrink-0">
           <span className="px-2.5 py-1 rounded-md bg-slate-900/90 border border-sky-300/30">
@@ -1584,6 +2521,61 @@ function InCallWorkspace({
               className={`w-4 h-4 shrink-0 ${isSwitchingCamera ? 'animate-spin' : ''}`}
             />
             <span>PINDAH KAMERA</span>
+          </button>
+
+          {/* TOMBOL REKAM AUDIO RAPAT (AUDIO ONLY - HEMAT UKURAN FILE: 28 KBPS OPUS) */}
+          <button
+            type="button"
+            onClick={
+              audioRecorder.isRecording
+                ? audioRecorder.stopRecording
+                : audioRecorder.startRecording
+            }
+            className={`flex items-center justify-center gap-1.5 px-2.5 py-2 sm:px-3 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wider uppercase transition-all cursor-pointer shrink-0 ${
+              audioRecorder.isRecording
+                ? 'bg-red-600 hover:bg-red-500 text-white border-red-400 shadow-[0_0_18px_rgba(239,68,68,0.7)] animate-pulse'
+                : 'bg-emerald-950/40 hover:bg-emerald-900/60 text-emerald-300 border-emerald-500/50'
+            }`}
+            title={
+              audioRecorder.isRecording
+                ? 'Hentikan Perekaman Audio & Simpan Berkas'
+                : 'Mulai Rekam Audio Rapat (Hemat Ukuran File, 28 kbps Opus, Audio Only)'
+            }
+          >
+            {audioRecorder.isRecording ? (
+              <>
+                <Square className="w-3.5 h-3.5 fill-current shrink-0" />
+                <span>STOP & SIMPAN ({audioRecorder.durationText} · {audioRecorder.estimatedSizeText})</span>
+              </>
+            ) : (
+              <>
+                <Mic className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>REKAM AUDIO</span>
+              </>
+            )}
+          </button>
+
+          {/* TOMBOL VOICE-TO-TEXT (TRANSKRIPSI UCAPAN id-ID) */}
+          <button
+            type="button"
+            onClick={() => setIsTranscriptOpen((prev) => !prev)}
+            className={`relative flex items-center justify-center gap-1.5 px-2.5 py-2 sm:px-3 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wider uppercase transition-all cursor-pointer shrink-0 ${
+              isTranscriptOpen || voiceToText.isListening
+                ? 'bg-cyan-400/25 text-cyan-200 border-cyan-300/70 shadow-[0_0_16px_rgba(34,211,238,0.4)]'
+                : 'bg-slate-900 hover:bg-slate-800 text-sky-200 border-sky-300/45'
+            }`}
+            title="Panel Voice-to-Text Transkripsi Percakapan Bahasa Indonesia (id-ID)"
+          >
+            <FileText className="w-4 h-4 text-cyan-300 shrink-0" />
+            <span>TRANSKRIP (VTT)</span>
+            {voiceToText.isListening && (
+              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
+            )}
+            {voiceToText.transcriptList.length > 0 && !isTranscriptOpen && (
+              <span className="px-1.5 py-0.2 rounded-full bg-cyan-300 text-slate-950 text-[10px] font-extrabold">
+                {voiceToText.transcriptList.length}
+              </span>
+            )}
           </button>
 
           {/* DOKTRIN 4: TOMBOL UBAH SANDI/NAMA DI TENGAH RAPAT */}
