@@ -38,6 +38,7 @@ export default defineConfig(({ command }) => {
                 'pwa-512x512.png',
                 'icons/icon-192x192.png',
                 'icons/icon-512x512.png',
+                'assets/aistudio/1794622160588_bf320b0e-picsay__1__166e4b0f.png',
                 'assets/aistudio/1795761235586_bbd00e2e.jpg',
                 'assets/aistudio/1792503945296_954409ac.jpg',
               ],
