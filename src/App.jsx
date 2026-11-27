@@ -94,7 +94,7 @@ const DEFAULT_ROOM_NAME = 'yes';
 const DEFAULT_SANDI = 'yes';
 const MAX_TILES_PER_PAGE = 4;
 
-const LOGO_DISKOMLEKAU_SRC = '/assets/aistudio/1794622160588-picsay_109de27f.png';
+const LOGO_DISKOMLEKAU_SRC = '/assets/aistudio/1795761235586_bbd00e2e.jpg';
 const LOGO_TNI_AU_SRC = '/assets/aistudio/1792503945296_954409ac.jpg';
 
 /**
