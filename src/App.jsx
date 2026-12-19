@@ -94,7 +94,21 @@ import {
   MicOff,
   AlertCircle,
   Trash2,
+  ShieldCheck,
+  ShieldAlert,
+  Unlock,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
+import {
+  isWebCryptoSupported,
+  isEncryptedTextPayload,
+  encryptTextAesGcm,
+  decryptTextAesGcm,
+  encryptBlobToEncBlob,
+  encryptTextToEncBlob,
+  triggerBlobDownload,
+} from './crypto';
 
 // 1. DOKTRIN 1: State Default Callsign/NRP wajib "" (string kosong)
 const DEFAULT_CALLSIGN = '';
@@ -708,8 +722,12 @@ function LiveKitHeaderHUD({
   lowBandwidthMode,
   localGps,
   onOpenQrModal,
+  onShareVtcLink,
+  shareLinkStatus,
   recordingState,
   voiceState,
+  encryptionActive,
+  onOpenEncryptionModal,
 }) {
   const connectionState = useConnectionState();
   const participants = useParticipants();
@@ -717,9 +735,9 @@ function LiveKitHeaderHUD({
 
   const stateBadgeConfig = {
     [ConnectionState.Connected]: {
-      label: 'CONNECTED',
-      badgeClass: 'border-sky-300/50 bg-blue-950/90 text-sky-200',
-      dotClass: 'bg-sky-400',
+      label: 'WSS/SRTP AKTIF',
+      badgeClass: 'border-emerald-400/60 bg-emerald-950/85 text-emerald-200',
+      dotClass: 'bg-emerald-400',
       icon: Wifi,
     },
     [ConnectionState.Connecting]: {
@@ -750,25 +768,41 @@ function LiveKitHeaderHUD({
   const StatusIcon = stateBadgeConfig.icon;
 
   return (
-    <header className="shrink-0 bg-slate-900/95 border-b border-sky-300/30 px-3 py-2 sm:px-5 flex flex-wrap items-center justify-between gap-2 z-30">
-      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+    <header className="shrink-0 bg-slate-900/95 border-b border-sky-300/30 px-2.5 sm:px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] flex flex-wrap items-center justify-between gap-2 z-30">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 basis-[240px]">
         <TacticalRadarLogo className="w-8 h-8 sm:w-9 sm:h-9 shrink-0" />
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <h1 className="text-xs sm:text-sm md:text-base font-bold tracking-wider text-sky-300 truncate">
               TACTICAL VIDCOMM DISKOMLEKAU
             </h1>
-            <TniAuLogo className="w-8 h-8 sm:w-9 sm:h-9 shrink-0" />
+            <TniAuLogo className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
 
             {isScreenShareEnabled && (
               <span className="px-2 py-0.5 rounded bg-cyan-400/20 border border-cyan-300/60 text-[10px] font-bold text-cyan-300 tracking-wider uppercase shrink-0">
                 PRESENTING
               </span>
             )}
-            {lowBandwidthMode && (
-              <span className="px-2 py-0.5 rounded bg-amber-950/90 border border-amber-400/60 text-[10px] font-bold text-amber-300 tracking-wider uppercase shrink-0">
-                VOICE-ONLY
-              </span>
+            <span
+              className={`px-2 py-0.5 rounded border text-[10px] font-bold tracking-wider uppercase shrink-0 ${
+                lowBandwidthMode
+                  ? 'bg-amber-950/90 border-amber-400/60 text-amber-300'
+                  : 'bg-blue-950/90 border-sky-300/45 text-sky-200'
+              }`}
+            >
+              {lowBandwidthMode ? 'AUDIO ONLY' : 'VIDEO PENUH'}
+            </span>
+
+            {encryptionActive && (
+              <button
+                type="button"
+                onClick={onOpenEncryptionModal}
+                className="px-2 py-0.5 rounded bg-emerald-950/90 border border-emerald-400/70 text-[10px] font-mono font-bold text-emerald-200 tracking-wider uppercase shrink-0 flex items-center gap-1 cursor-pointer hover:bg-emerald-900/80"
+                title="Enkripsi sisi klien AES-256-GCM aktif untuk Chat Data Channel & file ekspor"
+              >
+                <ShieldCheck className="w-3 h-3 text-emerald-300 shrink-0" />
+                <span>AES-256-GCM (DATA/FILE)</span>
+              </button>
             )}
 
             {/* BADGE STATUS PEREKAMAN AUDIO RAPAT (HEMAT UKURAN FILE) */}
@@ -778,14 +812,14 @@ function LiveKitHeaderHUD({
                 title="Perekaman Audio Rapat Sedang Berjalan (Kompresi Ringan 28 kbps, Audio Only)"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-red-500 shadow-[0_0_6px_#ef4444]" />
-                <span>REC AUDIO {recordingState.durationText} ({recordingState.estimatedSizeText})</span>
+                <span>REC {recordingState.durationText} ({recordingState.estimatedSizeText})</span>
               </span>
             )}
 
             {/* BADGE STATUS TRANSKRIPSI SUARA (VOICE-TO-TEXT id-ID) */}
             {voiceState?.isListening && (
               <span
-                className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-cyan-950/90 border border-cyan-400/70 text-[10px] font-mono font-bold text-cyan-200 tracking-wider uppercase shrink-0"
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-cyan-950/90 border border-cyan-400/70 text-[10px] font-mono font-bold text-cyan-200 tracking-wider uppercase shrink-0"
                 title="Transkripsi Suara Bahasa Indonesia (id-ID) Aktif"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping" />
@@ -794,7 +828,7 @@ function LiveKitHeaderHUD({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] sm:text-xs text-slate-300">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] sm:text-xs text-slate-300 mt-0.5">
             <span className="text-sky-300 font-semibold">ROOM: {roomName}</span>
             <span className="text-blue-400">·</span>
             <span className="text-cyan-300 font-semibold">CALLSIGN: {participantName}</span>
@@ -814,17 +848,33 @@ function LiveKitHeaderHUD({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 ml-auto shrink-0">
-        <PWAInstallButton compact={true} />
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div
+          className={`px-2 py-1 min-h-[36px] rounded-lg border text-[10px] font-bold tracking-wider uppercase flex items-center gap-1.5 ${stateBadgeConfig.badgeClass}`}
+          title="Status transport media LiveKit Cloud (TLS/WSS & SRTP; bukan E2EE media)"
+        >
+          <span className={`w-2 h-2 rounded-full ${stateBadgeConfig.dotClass}`} />
+          <StatusIcon className="w-3.5 h-3.5 shrink-0" />
+          <span>{stateBadgeConfig.label}</span>
+        </div>
+
+        <div
+          className="flex items-center gap-1.5 px-2.5 py-1 min-h-[36px] rounded-lg bg-blue-950/80 border border-sky-300/35 text-[11px] text-sky-200"
+          title="Jumlah Peserta Aktif di Room (Kapasitas Mengikuti Paket LiveKit Cloud)"
+        >
+          <Users className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+          <span className="font-bold">{participants.length}</span>
+          <span className="text-sky-300/80 text-[10px] hidden sm:inline">PESERTA</span>
+        </div>
 
         {localParticipant && (
           <ParticipantContextIfNeeded participant={localParticipant}>
             <div
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-950/80 border border-sky-300/30 text-xs"
+              className="hidden sm:flex items-center gap-1.5 px-2 py-1 min-h-[36px] rounded-lg bg-blue-950/80 border border-sky-300/30 text-xs"
               title="Kualitas Sinyal WebRTC Real-time Anda"
             >
               <ConnectionQualityIndicator className="!p-0 !bg-transparent" />
-              <span className="hidden md:inline text-[11px] font-semibold text-sky-300 uppercase">
+              <span className="hidden lg:inline text-[10px] font-semibold text-sky-300 uppercase">
                 {localParticipant.connectionQuality === ConnectionQuality.Excellent
                   ? 'EXCELLENT'
                   : localParticipant.connectionQuality === ConnectionQuality.Good
@@ -839,31 +889,37 @@ function LiveKitHeaderHUD({
           </ParticipantContextIfNeeded>
         )}
 
-        <div
-          className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-950/80 border border-sky-300/30 text-xs text-sky-200"
-          title="Jumlah Personel Terhubung"
-        >
-          <Users className="w-3.5 h-3.5 text-sky-300" />
-          <span className="font-bold">{participants.length}</span>
-          <span className="hidden lg:inline text-sky-300/80 text-[10px]">NODES</span>
-        </div>
+        <PWAInstallButton compact={true} />
 
-        <div
-          className={`px-2.5 py-1 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wider uppercase flex items-center gap-1.5 ${stateBadgeConfig.badgeClass}`}
-        >
-          <span className={`w-2 h-2 rounded-full ${stateBadgeConfig.dotClass}`} />
-          <StatusIcon className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden sm:inline">{stateBadgeConfig.label}</span>
-        </div>
+        {onShareVtcLink && (
+          <button
+            type="button"
+            onClick={onShareVtcLink}
+            className="min-h-[36px] px-2.5 py-1 rounded-lg bg-cyan-400/15 hover:bg-cyan-400/25 border border-cyan-300/45 text-cyan-200 flex items-center gap-1.5 text-[10px] sm:text-xs font-bold transition-colors cursor-pointer"
+            title="Bagikan Link Undangan VTC"
+          >
+            {shareLinkStatus ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-cyan-300" />
+                <span>{shareLinkStatus}</span>
+              </>
+            ) : (
+              <>
+                <Share2 className="w-3.5 h-3.5 text-cyan-300" />
+                <span className="hidden sm:inline">SHARE</span>
+              </>
+            )}
+          </button>
+        )}
 
         <button
           type="button"
           onClick={onOpenQrModal}
-          className="p-1.5 sm:px-2.5 sm:py-1 rounded-lg bg-sky-400/15 hover:bg-sky-400/25 border border-sky-300/40 text-sky-200 flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer"
+          className="min-h-[36px] px-2.5 py-1 rounded-lg bg-sky-400/15 hover:bg-sky-400/25 border border-sky-300/40 text-sky-200 flex items-center gap-1.5 text-[10px] sm:text-xs font-bold transition-colors cursor-pointer"
           title="Tampilkan QR Undangan Deep Link"
         >
           <QrCode className="w-4 h-4 text-sky-300" />
-          <span className="hidden md:inline">QR</span>
+          <span className="hidden sm:inline">QR</span>
         </button>
       </div>
     </header>
@@ -962,14 +1018,157 @@ function RenamePromptModal({ isOpen, onClose, currentName, onConfirmRename }) {
 
 /**
  * ============================================================================
- * KOMPONEN REAL-TIME CHAT PANEL (WEBRTC DATA CHANNEL)
+ * MODAL PENGATURAN PASSPHRASE ENKRIPSI AES-256-GCM (DATA CHANNEL & FILE)
+ * Passphrase hanya disimpan di memori sesi (tidak di-hardcode di kode / APK)
  * ============================================================================
  */
-function RealTimeChatOverlay({ isOpen, onClose, localCallsign, onUnreadChange }) {
+function EncryptionPassphraseModal({
+  isOpen,
+  onClose,
+  encryptionPassphrase,
+  onSavePassphrase,
+}) {
+  const [draftPass, setDraftPass] = useState(encryptionPassphrase || '');
+  const [showPass, setShowPass] = useState(false);
+  const cryptoOk = isWebCryptoSupported();
+
+  useEffect(() => {
+    if (isOpen) {
+      setDraftPass(encryptionPassphrase || '');
+    }
+  }, [isOpen, encryptionPassphrase]);
+
+  if (!isOpen) return null;
+
+  const handleSave = (e) => {
+    e.preventDefault();
+    onSavePassphrase(draftPass.trim());
+    onClose();
+  };
+
+  const handleClear = () => {
+    setDraftPass('');
+    onSavePassphrase('');
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-slate-900 border border-emerald-400/50 rounded-2xl p-5 shadow-[0_0_40px_rgba(16,185,129,0.2)] space-y-4 max-h-[90dvh] overflow-y-auto">
+        <div className="flex items-center justify-between border-b border-emerald-400/25 pb-2.5">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-emerald-300 shrink-0" />
+            <div>
+              <h3 className="text-xs sm:text-sm font-bold text-emerald-200 tracking-wider uppercase">
+                ENKRIPSI DATA & FILE (AES-256-GCM)
+              </h3>
+              <p className="text-[10px] text-sky-300/90">
+                WEB CRYPTO API · PASSPHRASE HANYA DI MEMORI SESI
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 rounded-lg bg-blue-950 border border-sky-300/30 text-sky-300 hover:bg-slate-800 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-3 rounded-xl bg-blue-950/70 border border-sky-300/30 text-[11px] text-sky-100 leading-relaxed space-y-1.5">
+          <p>
+            <strong className="text-emerald-300">Jalur Media Suara/Video:</strong> diamankan oleh <span className="font-mono font-bold text-cyan-200">WSS/SRTP</span> bawaan LiveKit Cloud (bukan E2EE media).
+          </p>
+          <p>
+            <strong className="text-emerald-300">AES-256-GCM (Opsional):</strong> mengenkripsi isi pesan chat Data Channel serta opsi unduhan terenkripsi (<span className="font-mono">.enc</span>) untuk rekaman audio dan transkripsi (<span className="font-mono">.txt</span>). Bagikan passphrase secara terpisah kepada peserta rapat yang berhak.
+          </p>
+        </div>
+
+        {!cryptoOk && (
+          <div className="p-3 rounded-xl bg-amber-950/60 border border-amber-400/50 text-xs text-amber-200 flex items-start gap-2">
+            <ShieldAlert className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+            <span>Perangkat/browser ini tidak mendukung Web Crypto API (crypto.subtle). Gunakan Chrome/HTTPS.</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSave} className="space-y-3">
+          <div>
+            <label
+              htmlFor="encryption-passphrase-input"
+              className="block text-xs font-bold uppercase tracking-wider text-sky-300 mb-1"
+            >
+              Passphrase Ruang / Sesi
+            </label>
+            <div className="relative">
+              <input
+                id="encryption-passphrase-input"
+                type={showPass ? 'text' : 'password'}
+                value={draftPass}
+                onChange={(e) => setDraftPass(e.target.value)}
+                disabled={!cryptoOk}
+                placeholder="Kosongkan untuk menonaktifkan AES-256-GCM"
+                autoComplete="new-password"
+                className="w-full pl-3.5 pr-11 py-2.5 min-h-[42px] text-sm font-mono bg-blue-950/85 border border-emerald-400/45 rounded-lg text-emerald-100 placeholder-slate-500 focus:outline-none focus:border-emerald-300"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPass((p) => !p)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-sky-300 hover:text-white cursor-pointer"
+                title={showPass ? 'Sembunyikan' : 'Tampilkan'}
+              >
+                {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+            <p className="text-[10px] text-slate-400 mt-1">
+              Kunci diturunkan via PBKDF2-SHA256 (120.000 iterasi) + salt & IV acak. Tidak disimpan di localStorage maupun kode aplikasi.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <button
+              type="button"
+              onClick={handleClear}
+              className="min-h-[42px] py-2 px-3 rounded-xl bg-blue-950 hover:bg-slate-800 text-sky-300 border border-sky-300/40 text-xs font-bold tracking-wider uppercase cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              <Unlock className="w-3.5 h-3.5" />
+              <span>NONAKTIFKAN</span>
+            </button>
+            <button
+              type="submit"
+              disabled={!cryptoOk}
+              className="min-h-[42px] py-2 px-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 disabled:opacity-40 text-slate-950 font-bold text-xs tracking-wider uppercase cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>TERAPKAN</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * ============================================================================
+ * KOMPONEN REAL-TIME CHAT PANEL (WEBRTC DATA CHANNEL + OPSIONAL AES-256-GCM)
+ * ============================================================================
+ */
+function RealTimeChatOverlay({
+  isOpen,
+  onClose,
+  localCallsign,
+  onUnreadChange,
+  encryptionPassphrase,
+  onOpenEncryptionModal,
+}) {
   const { chatMessages, send, isSending } = useChat();
   const [inputMessage, setInputMessage] = useState('');
+  const [chatError, setChatError] = useState('');
+  const [decryptedMap, setDecryptedMap] = useState({});
   const messagesEndRef = useRef(null);
   const lastSeenCountRef = useRef(0);
+  const encryptionActive = Boolean(encryptionPassphrase && encryptionPassphrase.trim());
 
   useEffect(() => {
     if (isOpen) {
@@ -982,6 +1181,27 @@ function RealTimeChatOverlay({ isOpen, onClose, localCallsign, onUnreadChange })
   }, [chatMessages.length, isOpen, onUnreadChange]);
 
   useEffect(() => {
+    let cancelled = false;
+    const decodeAll = async () => {
+      const next = {};
+      for (let i = 0; i < chatMessages.length; i += 1) {
+        const msg = chatMessages[i];
+        const key = msg.id || `${msg.timestamp}-${i}`;
+        if (isEncryptedTextPayload(msg.message)) {
+          next[key] = await decryptTextAesGcm(msg.message, encryptionPassphrase || '');
+        }
+      }
+      if (!cancelled) {
+        setDecryptedMap(next);
+      }
+    };
+    decodeAll();
+    return () => {
+      cancelled = true;
+    };
+  }, [chatMessages, encryptionPassphrase]);
+
+  useEffect(() => {
     if (isOpen) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
@@ -991,39 +1211,68 @@ function RealTimeChatOverlay({ isOpen, onClose, localCallsign, onUnreadChange })
     e.preventDefault();
     const text = inputMessage.trim();
     if (!text || isSending) return;
+    setChatError('');
     try {
-      await send(text);
+      const outbound = encryptionActive
+        ? await encryptTextAesGcm(text, encryptionPassphrase)
+        : text;
+      await send(outbound);
       setInputMessage('');
     } catch (err) {
       console.error('Gagal mengirim pesan chat Data Channel:', err);
+      setChatError(err?.message || 'Gagal mengirim pesan chat.');
     }
   };
 
   if (!isOpen) return null;
 
   return (
-    <aside className="absolute top-2 right-2 bottom-2 z-50 w-[calc(100%-1rem)] sm:w-88 md:w-96 bg-slate-900/95 backdrop-blur-md border border-sky-300/40 rounded-xl shadow-[0_0_35px_rgba(2,6,23,0.85)] flex flex-col overflow-hidden">
-      <div className="shrink-0 px-4 py-3 bg-blue-950/90 border-b border-sky-300/30 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <MessageSquare className="w-4 h-4 text-sky-300" />
-          <div>
-            <h3 className="text-xs sm:text-sm font-bold text-sky-300 tracking-wider uppercase">
+    <aside className="absolute top-2 right-2 bottom-2 z-30 w-[calc(100%-1rem)] sm:w-88 md:w-96 bg-slate-900/95 backdrop-blur-md border border-sky-300/40 rounded-xl shadow-[0_0_35px_rgba(2,6,23,0.85)] flex flex-col overflow-hidden">
+      <div className="shrink-0 px-3.5 py-2.5 bg-blue-950/90 border-b border-sky-300/30 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <MessageSquare className="w-4 h-4 text-sky-300 shrink-0" />
+          <div className="min-w-0">
+            <h3 className="text-xs sm:text-sm font-bold text-sky-300 tracking-wider uppercase truncate">
               CHAT KORESPONDENSI TAKTIS
             </h3>
-            <p className="text-[10px] text-cyan-300/80">
-              WEBRTC DATA CHANNEL · REAL-TIME
+            <p className={`text-[10px] font-mono truncate ${encryptionActive ? 'text-emerald-300' : 'text-amber-300/90'}`}>
+              {encryptionActive
+                ? 'AES-256-GCM (DATA) AKTIF'
+                : 'WSS/TLS DATA CHANNEL (TANPA E2EE LOKAL)'}
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-sky-300/30 text-sky-200 cursor-pointer"
-          title="Tutup Chat"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onOpenEncryptionModal && (
+            <button
+              type="button"
+              onClick={onOpenEncryptionModal}
+              className={`min-h-[36px] min-w-[36px] p-1.5 rounded-lg border cursor-pointer flex items-center justify-center ${
+                encryptionActive
+                  ? 'bg-emerald-950/90 border-emerald-400/60 text-emerald-300'
+                  : 'bg-slate-900 border-sky-300/30 text-sky-300 hover:bg-slate-800'
+              }`}
+              title="Atur Passphrase Enkripsi AES-256-GCM"
+            >
+              {encryptionActive ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[36px] min-w-[36px] p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-sky-300/30 text-sky-200 cursor-pointer flex items-center justify-center"
+            title="Tutup Chat"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       </div>
+
+      {chatError && (
+        <div className="shrink-0 mx-3 mt-2 p-2 rounded-lg bg-red-950/80 border border-red-400/50 text-[11px] text-red-200">
+          {chatError}
+        </div>
+      )}
 
       <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-2.5">
         {chatMessages.length === 0 ? (
@@ -1033,11 +1282,12 @@ function RealTimeChatOverlay({ isOpen, onClose, localCallsign, onUnreadChange })
               Belum Ada Pesan Korespondensi
             </p>
             <p className="text-[11px] text-slate-400 mt-1">
-              Kirim instruksi atau koordinat rapat secara real-time ke seluruh personel di room ini.
+              Kirim instruksi rapat secara real-time. Aktifkan passphrase AES-256-GCM untuk enkripsi isi pesan sebelum dikirim.
             </p>
           </div>
         ) : (
           chatMessages.map((msg, idx) => {
+            const msgKey = msg.id || `${msg.timestamp}-${idx}`;
             const metaSender = parseParticipantMetadata(msg.from);
             const sender =
               metaSender?.callsign || msg.from?.name || msg.from?.identity || 'PERSONEL';
@@ -1049,26 +1299,40 @@ function RealTimeChatOverlay({ isOpen, onClose, localCallsign, onUnreadChange })
               minute: '2-digit',
               second: '2-digit',
             });
+            const isEnc = isEncryptedTextPayload(msg.message);
+            const dec = decryptedMap[msgKey];
 
             return (
               <div
-                key={msg.id || `${msg.timestamp}-${idx}`}
+                key={msgKey}
                 className={`flex flex-col ${isSelf ? 'items-end' : 'items-start'}`}
               >
                 <div className="flex items-center gap-1.5 mb-1 px-1">
                   <span className="text-[10px] font-bold tracking-wider uppercase text-sky-300">
                     {isSelf ? `${sender} (ANDA)` : sender}
                   </span>
+                  {isEnc && (
+                    <Lock
+                      className={`w-2.5 h-2.5 ${dec?.ok ? 'text-emerald-300' : 'text-amber-300'}`}
+                      title="Pesan AES-256-GCM"
+                    />
+                  )}
                   <span className="text-[9px] text-slate-400">{timeStr}</span>
                 </div>
                 <div
                   className={`max-w-[85%] rounded-xl px-3 py-2 text-xs leading-relaxed break-words ${
-                    isSelf
+                    isEnc && !dec?.ok
+                      ? 'bg-amber-950/60 border border-amber-400/50 text-amber-200 italic'
+                      : isSelf
                       ? 'bg-sky-400/20 border border-sky-300/50 text-sky-100'
                       : 'bg-blue-950/90 border border-blue-400/35 text-slate-100'
                   }`}
                 >
-                  {msg.message}
+                  {isEnc
+                    ? dec?.ok
+                      ? dec.text
+                      : dec?.error || 'Membuka pesan terenkripsi AES-256-GCM...'
+                    : msg.message}
                 </div>
               </div>
             );
@@ -1079,19 +1343,23 @@ function RealTimeChatOverlay({ isOpen, onClose, localCallsign, onUnreadChange })
 
       <form
         onSubmit={handleSendMessage}
-        className="shrink-0 p-3 bg-blue-950/90 border-t border-sky-300/30 flex items-center gap-2"
+        className="shrink-0 p-2.5 bg-blue-950/90 border-t border-sky-300/30 flex items-center gap-2"
       >
         <input
           type="text"
           value={inputMessage}
           onChange={(e) => setInputMessage(e.target.value)}
-          placeholder="Ketik pesan rapat koordinasi..."
-          className="flex-1 px-3 py-2 rounded-lg bg-slate-900 border border-sky-300/40 text-xs text-sky-100 placeholder-slate-400 focus:outline-none focus:border-cyan-300"
+          placeholder={
+            encryptionActive
+              ? 'Ketik pesan (terenkripsi AES-256-GCM)...'
+              : 'Ketik pesan rapat koordinasi...'
+          }
+          className="flex-1 min-h-[42px] px-3 py-2 rounded-lg bg-slate-900 border border-sky-300/40 text-xs text-sky-100 placeholder-slate-400 focus:outline-none focus:border-cyan-300"
         />
         <button
           type="submit"
           disabled={!inputMessage.trim() || isSending}
-          className="px-3.5 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 disabled:opacity-40 text-slate-950 font-bold text-xs tracking-wider uppercase flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+          className="min-h-[42px] px-3.5 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 disabled:opacity-40 text-slate-950 font-bold text-xs tracking-wider uppercase flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
         >
           <Send className="w-3.5 h-3.5" />
           <span>KIRIM</span>
@@ -1715,6 +1983,7 @@ function useVoiceToText({ localCallsign, roomName }) {
     toggleListening,
     handleCopyTranscript,
     handleDownloadTranscript,
+    getFormattedTranscript,
     clearTranscript,
   };
 }
@@ -1724,7 +1993,17 @@ function useVoiceToText({ localCallsign, roomName }) {
  * MODAL HASIL REKAMAN AUDIO RAPAT & SIMPAN/UNDUH (AUDIO ONLY - HEMAT UKURAN)
  * ============================================================================
  */
-function AudioRecordingResultModal({ isOpen, onClose, recordedData }) {
+function AudioRecordingResultModal({
+  isOpen,
+  onClose,
+  recordedData,
+  encryptionPassphrase,
+  onOpenEncryptionModal,
+}) {
+  const [encrypting, setEncrypting] = useState(false);
+  const [encError, setEncError] = useState('');
+  const encryptionActive = Boolean(encryptionPassphrase && encryptionPassphrase.trim());
+
   if (!isOpen || !recordedData) return null;
 
   const handleDownload = () => {
@@ -1737,9 +2016,28 @@ function AudioRecordingResultModal({ isOpen, onClose, recordedData }) {
     document.body.removeChild(a);
   };
 
+  const handleDownloadEncrypted = async () => {
+    if (!recordedData.blob || !encryptionActive) return;
+    setEncrypting(true);
+    setEncError('');
+    try {
+      const baseName = recordedData.fileName || 'VIDCOMM_AUDIO_REKAMAN.webm';
+      const encBlob = await encryptBlobToEncBlob(
+        recordedData.blob,
+        encryptionPassphrase,
+        baseName
+      );
+      triggerBlobDownload(encBlob, `${baseName}.enc`);
+    } catch (err) {
+      setEncError(err?.message || 'Gagal mengenkripsi berkas audio.');
+    } finally {
+      setEncrypting(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-slate-900 border border-sky-300/50 rounded-2xl p-5 shadow-[0_0_40px_rgba(56,189,248,0.25)] space-y-4">
+      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-slate-900 border border-sky-300/50 rounded-2xl p-5 shadow-[0_0_40px_rgba(56,189,248,0.25)] space-y-4">
         <div className="flex items-center justify-between border-b border-sky-300/25 pb-2.5">
           <div className="flex items-center gap-2">
             <div className="p-2 rounded-lg bg-emerald-950/80 border border-emerald-400/50 text-emerald-300">
@@ -1757,7 +2055,7 @@ function AudioRecordingResultModal({ isOpen, onClose, recordedData }) {
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-blue-950 border border-sky-300/30 text-sky-300 hover:bg-slate-800 cursor-pointer"
+            className="p-2 rounded-lg bg-blue-950 border border-sky-300/30 text-sky-300 hover:bg-slate-800 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -1799,22 +2097,53 @@ function AudioRecordingResultModal({ isOpen, onClose, recordedData }) {
           Berkas: <span className="text-cyan-300">{recordedData.fileName}</span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 pt-1">
-          <button
-            type="button"
-            onClick={onClose}
-            className="py-2.5 px-3 rounded-xl bg-blue-950 hover:bg-slate-800 text-sky-300 border border-sky-300/40 text-xs font-bold tracking-wider uppercase cursor-pointer"
-          >
-            TUTUP
-          </button>
-          <button
-            type="button"
-            onClick={handleDownload}
-            className="py-2.5 px-3 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-xs tracking-wider uppercase flex items-center justify-center gap-1.5 cursor-pointer shadow-[0_0_15px_rgba(34,211,238,0.4)]"
-          >
-            <Download className="w-4 h-4" />
-            <span>SIMPAN AUDIO</span>
-          </button>
+        {encError && (
+          <div className="p-2.5 rounded-lg bg-red-950/70 border border-red-400/50 text-xs text-red-200">
+            {encError}
+          </div>
+        )}
+
+        <div className="flex flex-col gap-2 pt-1">
+          {encryptionActive ? (
+            <button
+              type="button"
+              disabled={encrypting}
+              onClick={handleDownloadEncrypted}
+              className="w-full min-h-[44px] py-2.5 px-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 disabled:opacity-50 text-slate-950 font-bold text-xs tracking-wider uppercase flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Lock className="w-4 h-4" />
+              <span>{encrypting ? 'MENGENKRIPSI...' : 'SIMPAN TERENKRIPSI (.ENC · AES-256-GCM)'}</span>
+            </button>
+          ) : (
+            onOpenEncryptionModal && (
+              <button
+                type="button"
+                onClick={onOpenEncryptionModal}
+                className="w-full min-h-[40px] py-2 px-3 rounded-xl bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-400/40 font-bold text-[11px] tracking-wider uppercase flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>AKTIFKAN PASSPHRASE UNTUK SIMPAN .ENC</span>
+              </button>
+            )
+          )}
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[42px] py-2.5 px-3 rounded-xl bg-blue-950 hover:bg-slate-800 text-sky-300 border border-sky-300/40 text-xs font-bold tracking-wider uppercase cursor-pointer"
+            >
+              TUTUP
+            </button>
+            <button
+              type="button"
+              onClick={handleDownload}
+              className="min-h-[42px] py-2.5 px-3 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-xs tracking-wider uppercase flex items-center justify-center gap-1.5 cursor-pointer shadow-[0_0_15px_rgba(34,211,238,0.4)]"
+            >
+              <Download className="w-4 h-4" />
+              <span>SIMPAN AUDIO</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -1866,8 +2195,17 @@ function AudioRecorderErrorModal({ isOpen, onClose, errorMessage }) {
  * DRAWER / MODAL TRANSKRIPSI VOICE-TO-TEXT (BAHASA INDONESIA id-ID)
  * ============================================================================
  */
-function VoiceToTextDrawer({ isOpen, onClose, voiceState, roomName }) {
+function VoiceToTextDrawer({
+  isOpen,
+  onClose,
+  voiceState,
+  roomName,
+  encryptionPassphrase,
+  onOpenEncryptionModal,
+}) {
   const messagesEndRef = useRef(null);
+  const [encryptingTxt, setEncryptingTxt] = useState(false);
+  const encryptionActive = Boolean(encryptionPassphrase && encryptionPassphrase.trim());
 
   useEffect(() => {
     if (isOpen) {
@@ -1875,19 +2213,35 @@ function VoiceToTextDrawer({ isOpen, onClose, voiceState, roomName }) {
     }
   }, [voiceState?.transcriptList?.length, voiceState?.interimText, isOpen]);
 
+  const handleDownloadEncryptedTxt = async () => {
+    if (!voiceState || voiceState.transcriptList.length === 0 || !encryptionActive) return;
+    setEncryptingTxt(true);
+    try {
+      const text = voiceState.getFormattedTranscript();
+      const dateTag = new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14);
+      const baseName = `TRANSKRIP_VIDCOMM_${roomName || 'RAPAT'}_${dateTag}.txt`;
+      const encBlob = await encryptTextToEncBlob(text, encryptionPassphrase, baseName);
+      triggerBlobDownload(encBlob, `${baseName}.enc`);
+    } catch (err) {
+      voiceState.setSpeechError?.(err?.message || 'Gagal mengenkripsi transkrip.');
+    } finally {
+      setEncryptingTxt(false);
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
-    <aside className="absolute top-2 right-2 bottom-2 z-50 w-[calc(100%-1rem)] sm:w-96 md:w-[420px] bg-slate-900/95 backdrop-blur-md border border-cyan-300/40 rounded-xl shadow-[0_0_35px_rgba(2,6,23,0.85)] flex flex-col overflow-hidden">
+    <aside className="absolute top-2 right-2 bottom-2 z-30 w-[calc(100%-1rem)] sm:w-96 md:w-[420px] bg-slate-900/95 backdrop-blur-md border border-cyan-300/40 rounded-xl shadow-[0_0_35px_rgba(2,6,23,0.85)] flex flex-col overflow-hidden">
       {/* Header */}
-      <div className="shrink-0 px-4 py-3 bg-blue-950/90 border-b border-sky-300/30 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <FileText className="w-4 h-4 text-cyan-300" />
-          <div>
-            <h3 className="text-xs sm:text-sm font-bold text-sky-300 tracking-wider uppercase">
+      <div className="shrink-0 px-3.5 py-2.5 bg-blue-950/90 border-b border-sky-300/30 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <FileText className="w-4 h-4 text-cyan-300 shrink-0" />
+          <div className="min-w-0">
+            <h3 className="text-xs sm:text-sm font-bold text-sky-300 tracking-wider uppercase truncate">
               TRANSKRIPSI UCAPAN (VTT)
             </h3>
-            <p className="text-[10px] text-cyan-300 font-mono">
+            <p className="text-[10px] text-cyan-300 font-mono truncate">
               BAHASA INDONESIA (id-ID) · ROOM: {roomName}
             </p>
           </div>
@@ -1895,7 +2249,7 @@ function VoiceToTextDrawer({ isOpen, onClose, voiceState, roomName }) {
         <button
           type="button"
           onClick={onClose}
-          className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-sky-300/30 text-sky-200 cursor-pointer"
+          className="min-h-[36px] min-w-[36px] p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-sky-300/30 text-sky-200 cursor-pointer flex items-center justify-center"
           title="Tutup Panel Transkrip"
         >
           <X className="w-4 h-4" />
@@ -1903,12 +2257,12 @@ function VoiceToTextDrawer({ isOpen, onClose, voiceState, roomName }) {
       </div>
 
       {/* Action Sub-Bar */}
-      <div className="shrink-0 px-3 py-2 bg-slate-950/70 border-b border-sky-300/20 flex flex-wrap items-center justify-between gap-2">
+      <div className="shrink-0 px-3 py-2 bg-slate-950/70 border-b border-sky-300/20 flex flex-wrap items-center gap-1.5">
         {/* Toggle Listening Button */}
         <button
           type="button"
           onClick={voiceState.toggleListening}
-          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold tracking-wider uppercase transition-colors cursor-pointer ${
+          className={`min-h-[38px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold tracking-wider uppercase transition-colors cursor-pointer ${
             voiceState.isListening
               ? 'bg-red-600 hover:bg-red-500 text-white animate-pulse'
               : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950'
@@ -1918,62 +2272,86 @@ function VoiceToTextDrawer({ isOpen, onClose, voiceState, roomName }) {
           {voiceState.isListening ? (
             <>
               <span className="w-2 h-2 rounded-full bg-white shadow-[0_0_6px_#fff]" />
-              <span>JEDA SUARA</span>
+              <span>JEDA</span>
             </>
           ) : (
             <>
               <Mic className="w-3.5 h-3.5" />
-              <span>MULAI MENDENGAR</span>
+              <span>MULAI</span>
             </>
           )}
         </button>
 
-        <div className="flex items-center gap-1.5 ml-auto">
-          {/* Copy Button */}
-          <button
-            type="button"
-            onClick={voiceState.handleCopyTranscript}
-            disabled={voiceState.transcriptList.length === 0}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-950 hover:bg-slate-800 disabled:opacity-40 border border-sky-300/35 text-sky-200 text-[10px] font-bold uppercase transition-colors cursor-pointer"
-            title="Salin Seluruh Transkrip ke Clipboard"
-          >
-            {voiceState.copyStatus ? (
-              <>
-                <Check className="w-3.5 h-3.5 text-cyan-300" />
-                <span className="text-cyan-300">{voiceState.copyStatus}</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-3.5 h-3.5 text-sky-300" />
-                <span>SALIN TEKS</span>
-              </>
-            )}
-          </button>
+        {/* Copy Button */}
+        <button
+          type="button"
+          onClick={voiceState.handleCopyTranscript}
+          disabled={voiceState.transcriptList.length === 0}
+          className="min-h-[38px] flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-950 hover:bg-slate-800 disabled:opacity-40 border border-sky-300/35 text-sky-200 text-[10px] font-bold uppercase transition-colors cursor-pointer"
+          title="Salin Seluruh Transkrip ke Clipboard"
+        >
+          {voiceState.copyStatus ? (
+            <>
+              <Check className="w-3.5 h-3.5 text-cyan-300" />
+              <span className="text-cyan-300">{voiceState.copyStatus}</span>
+            </>
+          ) : (
+            <>
+              <Copy className="w-3.5 h-3.5 text-sky-300" />
+              <span>SALIN</span>
+            </>
+          )}
+        </button>
 
-          {/* Download .txt Button */}
-          <button
-            type="button"
-            onClick={voiceState.handleDownloadTranscript}
-            disabled={voiceState.transcriptList.length === 0}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-950 hover:bg-slate-800 disabled:opacity-40 border border-cyan-300/40 text-cyan-200 text-[10px] font-bold uppercase transition-colors cursor-pointer"
-            title="Unduh Berkas Transkrip Rapat .TXT"
-          >
-            <Download className="w-3.5 h-3.5 text-cyan-300" />
-            <span>UNDUH .TXT</span>
-          </button>
+        {/* Download .txt Button */}
+        <button
+          type="button"
+          onClick={voiceState.handleDownloadTranscript}
+          disabled={voiceState.transcriptList.length === 0}
+          className="min-h-[38px] flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-950 hover:bg-slate-800 disabled:opacity-40 border border-cyan-300/40 text-cyan-200 text-[10px] font-bold uppercase transition-colors cursor-pointer"
+          title="Unduh Berkas Transkrip Rapat .TXT"
+        >
+          <Download className="w-3.5 h-3.5 text-cyan-300" />
+          <span>.TXT</span>
+        </button>
 
-          {/* Clear Button */}
+        {/* Optional Encrypted Download .txt.enc */}
+        {encryptionActive ? (
           <button
             type="button"
-            onClick={voiceState.clearTranscript}
-            disabled={voiceState.transcriptList.length === 0}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-950/40 hover:bg-red-900/60 disabled:opacity-40 border border-red-500/30 text-red-300 text-[10px] font-bold uppercase transition-colors cursor-pointer"
-            title="Bersihkan Semua Catatan Transkrip"
+            onClick={handleDownloadEncryptedTxt}
+            disabled={voiceState.transcriptList.length === 0 || encryptingTxt}
+            className="min-h-[38px] flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-950/90 hover:bg-emerald-900 disabled:opacity-40 border border-emerald-400/50 text-emerald-200 text-[10px] font-bold uppercase transition-colors cursor-pointer"
+            title="Unduh Transkrip Terenkripsi AES-256-GCM (.txt.enc)"
           >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>BERSIHKAN</span>
+            <Lock className="w-3 h-3 text-emerald-300" />
+            <span>{encryptingTxt ? '...' : '.ENC'}</span>
           </button>
-        </div>
+        ) : (
+          onOpenEncryptionModal && (
+            <button
+              type="button"
+              onClick={onOpenEncryptionModal}
+              className="min-h-[38px] flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-emerald-400/35 text-emerald-300 text-[10px] font-bold uppercase transition-colors cursor-pointer"
+              title="Aktifkan Enkripsi AES-256-GCM untuk Unduhan .enc"
+            >
+              <Unlock className="w-3 h-3" />
+              <span>ENC</span>
+            </button>
+          )
+        )}
+
+        {/* Clear Button */}
+        <button
+          type="button"
+          onClick={voiceState.clearTranscript}
+          disabled={voiceState.transcriptList.length === 0}
+          className="min-h-[38px] flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-950/40 hover:bg-red-900/60 disabled:opacity-40 border border-red-500/30 text-red-300 text-[10px] font-bold uppercase transition-colors cursor-pointer"
+          title="Bersihkan Semua Catatan Transkrip"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+          <span>HAPUS</span>
+        </button>
       </div>
 
       {/* Body / Transcript Stream */}
@@ -2086,12 +2464,15 @@ function InCallWorkspace({
   onOpenQrModal,
   onShareVtcLink,
   shareLinkStatus,
+  encryptionPassphrase,
+  onChangeEncryptionPassphrase,
 }) {
   const room = useRoomContext();
   const participants = useParticipants();
   const { localParticipant, isCameraEnabled } = useLocalParticipant();
   const connectionState = useConnectionState();
   const isMobileDevice = useIsMobileDevice();
+  const encryptionActive = Boolean(encryptionPassphrase && encryptionPassphrase.trim());
 
   // Ambil seluruh track Camera (dengan placeholder) dan ScreenShare aktif
   const allTracks = useTracks(
@@ -2110,6 +2491,8 @@ function InCallWorkspace({
   const [showParticipantsModal, setShowParticipantsModal] = useState(false);
   const [showRenameModal, setShowRenameModal] = useState(false);
   const [isTranscriptOpen, setIsTranscriptOpen] = useState(false);
+  const [showEncryptionModal, setShowEncryptionModal] = useState(false);
+  const [dismissedVideoTip, setDismissedVideoTip] = useState(false);
 
   // Hook Rekam Audio Rapat Hemat Ukuran File (MediaRecorder Audio Only 28 kbps)
   const audioRecorder = useMeetingAudioRecorder({ roomName, room });
@@ -2183,22 +2566,31 @@ function InCallWorkspace({
     localGps?.location,
   ]);
 
-  // Sinkronisasi Mode Hemat Bandwidth
+  // Sinkronisasi Mode Audio-Only Multi-User vs Mode Video Penuh
   useEffect(() => {
     if (!room) return;
     try {
       room.localParticipant?.setCameraEnabled(!lowBandwidthMode);
       room.remoteParticipants?.forEach((p) => {
         p.videoTrackPublications?.forEach((pub) => {
-          if (typeof pub.setEnabled === 'function') {
-            pub.setEnabled(!lowBandwidthMode);
+          // Hanya matikan/berhenti langganan video kamera; biarkan ScreenShare tetap tersedia
+          if (pub.source !== Track.Source.ScreenShare) {
+            if (typeof pub.setSubscribed === 'function') {
+              pub.setSubscribed(!lowBandwidthMode);
+            }
+            if (typeof pub.setEnabled === 'function') {
+              pub.setEnabled(!lowBandwidthMode);
+            }
           }
         });
       });
     } catch (err) {
       console.warn('Gagal mengatur mode hemat bandwidth:', err);
     }
-  }, [room, lowBandwidthMode]);
+    if (!lowBandwidthMode) {
+      setDismissedVideoTip(false);
+    }
+  }, [room, lowBandwidthMode, participants.length]);
 
   /**
    * ============================================================================
@@ -2429,7 +2821,7 @@ function InCallWorkspace({
   ]);
 
   return (
-    <div className="flex flex-col h-full w-full overflow-hidden">
+    <div className="flex flex-col h-[100dvh] w-full overflow-hidden">
       {/* Renderer Audio Seluruh Peserta */}
       <RoomAudioRenderer />
 
@@ -2440,13 +2832,41 @@ function InCallWorkspace({
         lowBandwidthMode={lowBandwidthMode}
         localGps={localGps}
         onOpenQrModal={onOpenQrModal}
+        onShareVtcLink={onShareVtcLink}
+        shareLinkStatus={shareLinkStatus}
         recordingState={audioRecorder}
         voiceState={voiceToText}
+        encryptionActive={encryptionActive}
+        onOpenEncryptionModal={() => setShowEncryptionModal(true)}
       />
 
-      {/* 2. AREA TENGAH: SMART GRID 4 KOTAK (grid-cols-2 grid-rows-2) DENGAN PAGINATION */}
+      {/* Peringatan Kinerja/Suhu Perangkat Saat Mode Video Penuh Aktif */}
+      {!lowBandwidthMode && !dismissedVideoTip && (isMobileDevice || participants.length > 4) && (
+        <div className="shrink-0 bg-amber-950/90 border-b border-amber-400/50 px-3 py-1.5 flex items-center justify-between gap-2 text-[10px] sm:text-xs text-amber-200 z-20">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span className="leading-snug">
+              Mode Video Penuh aktif ({participants.length} peserta). Tampilan dibatasi 4 tile/halaman agar HP/tablet tetap dingin. Gunakan <strong>AUDIO ONLY</strong> untuk rapat besar yang lebih stabil.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDismissedVideoTip(true)}
+            className="p-1 rounded text-amber-300 hover:bg-amber-900/60 shrink-0 cursor-pointer"
+            title="Tutup info"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* 2. AREA TENGAH: SMART GRID 4 KOTAK/HAL (KAPASITAS ROOM TIDAK DIKUNCI) */}
       <div className="flex-1 min-h-0 w-full relative overflow-hidden bg-slate-900 p-1.5 sm:p-2.5">
-        <div className="tactical-smart-grid grid grid-cols-2 grid-rows-2 gap-1.5 sm:gap-2.5 h-full w-full">
+        <div
+          className={`tactical-smart-grid grid gap-1.5 sm:gap-2.5 h-full w-full overflow-y-auto ${
+            visibleGridItems.length <= 1 ? 'grid-cols-1' : 'grid-cols-2'
+          }`}
+        >
           {visibleGridItems.map((item) => (
             <CustomParticipantTile
               key={item.key}
@@ -2458,14 +2878,14 @@ function InCallWorkspace({
           ))}
         </div>
 
-        {/* TOMBOL PANAH TRANSPARAN PAGINATION (NEXT / PREV PAGE) JIKA PESERTA > 4 */}
+        {/* TOMBOL PANAH TRANSPARAN PAGINATION (NEXT / PREV PAGE) JIKA TILE > 4 */}
         {sortedGridItems.length > MAX_TILES_PER_PAGE && (
           <>
             <button
               type="button"
               onClick={() => setCurrentPage((prev) => Math.max(0, prev - 1))}
               disabled={currentPage === 0}
-              className="absolute left-2 top-1/2 -translate-y-1/2 z-40 p-2 sm:p-3 rounded-full bg-slate-950/55 hover:bg-slate-900/80 disabled:opacity-25 backdrop-blur-sm border border-sky-300/45 text-sky-200 shadow-lg transition-all cursor-pointer disabled:cursor-not-allowed"
+              className="absolute left-2 top-1/2 -translate-y-1/2 z-20 p-2 sm:p-3 rounded-full bg-slate-950/65 hover:bg-slate-900/85 disabled:opacity-25 backdrop-blur-sm border border-sky-300/45 text-sky-200 shadow-lg transition-all cursor-pointer disabled:cursor-not-allowed"
               title="Halaman Peserta Sebelumnya (Prev Page)"
             >
               <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6 text-cyan-300" />
@@ -2477,14 +2897,14 @@ function InCallWorkspace({
                 setCurrentPage((prev) => Math.min(totalPages - 1, prev + 1))
               }
               disabled={currentPage >= totalPages - 1}
-              className="absolute right-2 top-1/2 -translate-y-1/2 z-40 p-2 sm:p-3 rounded-full bg-slate-950/55 hover:bg-slate-900/80 disabled:opacity-25 backdrop-blur-sm border border-sky-300/45 text-sky-200 shadow-lg transition-all cursor-pointer disabled:cursor-not-allowed"
+              className="absolute right-2 top-1/2 -translate-y-1/2 z-20 p-2 sm:p-3 rounded-full bg-slate-950/65 hover:bg-slate-900/85 disabled:opacity-25 backdrop-blur-sm border border-sky-300/45 text-sky-200 shadow-lg transition-all cursor-pointer disabled:cursor-not-allowed"
               title="Halaman Peserta Berikutnya (Next Page)"
             >
               <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6 text-cyan-300" />
             </button>
 
-            <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-40 px-3 py-1 rounded-full bg-slate-950/65 backdrop-blur-sm border border-sky-300/40 text-[10px] font-mono font-bold text-cyan-300 tracking-wider uppercase">
-              HALAMAN {currentPage + 1} / {totalPages} ({sortedGridItems.length} TILE)
+            <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-slate-950/75 backdrop-blur-sm border border-sky-300/40 text-[10px] font-mono font-bold text-cyan-300 tracking-wider uppercase whitespace-nowrap">
+              HAL {currentPage + 1}/{totalPages} · {participants.length} PESERTA
             </div>
           </>
         )}
@@ -2513,35 +2933,8 @@ function InCallWorkspace({
           onClose={() => setIsChatOpen(false)}
           localCallsign={participantName}
           onUnreadChange={setUnreadChatCount}
-        />
-
-        <RealTimeParticipantsModal
-          isOpen={showParticipantsModal}
-          onClose={() => setShowParticipantsModal(false)}
-          roomName={roomName}
-          localGps={localGps}
-          localCallsign={participantName}
-        />
-
-        <RenamePromptModal
-          isOpen={showRenameModal}
-          onClose={() => setShowRenameModal(false)}
-          currentName={participantName}
-          onConfirmRename={executeParticipantRename}
-        />
-
-        {/* MODAL HASIL REKAMAN AUDIO RAPAT (SIMPAN/UNDUH BERKAS AUDIO HEMAT UKURAN) */}
-        <AudioRecordingResultModal
-          isOpen={audioRecorder.showResultModal}
-          onClose={audioRecorder.dismissResultModal}
-          recordedData={audioRecorder.recordedData}
-        />
-
-        {/* MODAL PENANGANAN KENDALA REKAM AUDIO / IZIN MIKROFON DITOLAK */}
-        <AudioRecorderErrorModal
-          isOpen={Boolean(audioRecorder.recorderError)}
-          onClose={() => audioRecorder.setRecorderError(null)}
-          errorMessage={audioRecorder.recorderError}
+          encryptionPassphrase={encryptionPassphrase}
+          onOpenEncryptionModal={() => setShowEncryptionModal(true)}
         />
 
         {/* DRAWER / MODAL TRANSKRIPSI SUARA REAL-TIME (VOICE-TO-TEXT id-ID) */}
@@ -2550,60 +2943,95 @@ function InCallWorkspace({
           onClose={() => setIsTranscriptOpen(false)}
           voiceState={voiceToText}
           roomName={roomName}
+          encryptionPassphrase={encryptionPassphrase}
+          onOpenEncryptionModal={() => setShowEncryptionModal(true)}
         />
       </div>
 
-      {/* 3. CUSTOM CONTROL BAR (DOKTRIN 1, 4, & 5 + REKAM VIDEO & VOICE-TO-TEXT) */}
-      <div className="shrink-0 bg-blue-950/95 border-t border-sky-300/35 px-2 py-2 sm:px-4 flex items-center justify-between gap-2 z-30">
-        <div className="hidden xl:flex items-center gap-2 text-xs text-sky-200 shrink-0">
-          <span className="px-2.5 py-1 rounded-md bg-slate-900/90 border border-sky-300/30">
-            ROOM: <strong className="text-sky-300">{roomName}</strong>
-          </span>
-        </div>
+      {/* Modal Fullscreen (z-50) di luar wrapper tengah agar rapi */}
+      <RealTimeParticipantsModal
+        isOpen={showParticipantsModal}
+        onClose={() => setShowParticipantsModal(false)}
+        roomName={roomName}
+        localGps={localGps}
+        localCallsign={participantName}
+      />
 
-        <div className="flex items-center justify-start sm:justify-center xl:justify-end gap-1.5 sm:gap-2 w-full xl:w-auto overflow-x-auto no-scrollbar">
+      <RenamePromptModal
+        isOpen={showRenameModal}
+        onClose={() => setShowRenameModal(false)}
+        currentName={participantName}
+        onConfirmRename={executeParticipantRename}
+      />
+
+      <EncryptionPassphraseModal
+        isOpen={showEncryptionModal}
+        onClose={() => setShowEncryptionModal(false)}
+        encryptionPassphrase={encryptionPassphrase}
+        onSavePassphrase={onChangeEncryptionPassphrase}
+      />
+
+      {/* MODAL HASIL REKAMAN AUDIO RAPAT (SIMPAN/UNDUH BERKAS AUDIO HEMAT UKURAN) */}
+      <AudioRecordingResultModal
+        isOpen={audioRecorder.showResultModal}
+        onClose={audioRecorder.dismissResultModal}
+        recordedData={audioRecorder.recordedData}
+        encryptionPassphrase={encryptionPassphrase}
+        onOpenEncryptionModal={() => setShowEncryptionModal(true)}
+      />
+
+      {/* MODAL PENANGANAN KENDALA REKAM AUDIO / IZIN MIKROFON DITOLAK */}
+      <AudioRecorderErrorModal
+        isOpen={Boolean(audioRecorder.recorderError)}
+        onClose={() => audioRecorder.setRecorderError(null)}
+        errorMessage={audioRecorder.recorderError}
+      />
+
+      {/* 3. CUSTOM CONTROL BAR RESPONSIF (FLEX-WRAP/GRID TANPA TERPOTONG & SAFE AREA) */}
+      <div className="shrink-0 bg-blue-950/95 border-t border-sky-300/35 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:px-3 z-40">
+        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:flex lg:flex-wrap lg:items-center lg:justify-center gap-1.5 sm:gap-2 w-full">
           {/* TOMBOL MIC ON/OFF */}
           <TrackToggle
             source={Track.Source.Microphone}
             showIcon={true}
-            className="flex items-center justify-center gap-1 !px-2.5 !py-2 !rounded-lg !border !border-sky-300/45 !bg-slate-900 hover:!bg-slate-800 !text-sky-200 !text-[10px] sm:!text-xs !font-bold !tracking-wider !uppercase transition-all cursor-pointer shrink-0"
+            className="min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 !px-2 !py-1.5 !rounded-lg !border !border-sky-300/45 !bg-slate-900 hover:!bg-slate-800 !text-sky-200 !text-[10px] sm:!text-xs !font-bold !tracking-wide !uppercase transition-all cursor-pointer"
           >
-            <span className="hidden md:inline">MIC</span>
+            <span>MIC</span>
           </TrackToggle>
 
           {/* TOMBOL KAMERA ON/OFF */}
           <TrackToggle
             source={Track.Source.Camera}
             showIcon={true}
-            className="flex items-center justify-center gap-1 !px-2.5 !py-2 !rounded-lg !border !border-sky-300/45 !bg-slate-900 hover:!bg-slate-800 !text-sky-200 !text-[10px] sm:!text-xs !font-bold !tracking-wider !uppercase transition-all cursor-pointer shrink-0"
+            className="min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 !px-2 !py-1.5 !rounded-lg !border !border-sky-300/45 !bg-slate-900 hover:!bg-slate-800 !text-sky-200 !text-[10px] sm:!text-xs !font-bold !tracking-wide !uppercase transition-all cursor-pointer"
           >
-            <span className="hidden md:inline">CAM</span>
+            <span>CAM</span>
           </TrackToggle>
-
-          {/* DOKTRIN 5: SEMBUNYIKAN SHARE SCREEN DI MOBILE, TAMPILKAN HANYA DI DESKTOP */}
-          {!isMobileDevice && (
-            <TrackToggle
-              source={Track.Source.ScreenShare}
-              showIcon={true}
-              className="lk-custom-screenshare-toggle flex items-center justify-center gap-1.5 !px-2.5 !py-2 sm:!px-3 !rounded-lg !border !border-sky-300/45 !bg-slate-900 hover:!bg-slate-800 !text-sky-300 !text-[10px] sm:!text-xs !font-bold !tracking-wider !uppercase transition-all cursor-pointer shrink-0"
-            >
-              <span>SHARE SCREEN</span>
-            </TrackToggle>
-          )}
 
           {/* DOKTRIN 5: TOMBOL SWITCH CAMERA (PINDAH KAMERA DEPAN / BELAKANG) */}
           <button
             type="button"
             onClick={handleSwitchCamera}
             disabled={isSwitchingCamera}
-            className="flex items-center justify-center gap-1.5 px-2.5 py-2 sm:px-3 rounded-lg border border-cyan-300/50 bg-slate-900 hover:bg-slate-800 text-cyan-300 text-[10px] sm:text-xs font-bold tracking-wider uppercase transition-all cursor-pointer shrink-0 disabled:opacity-50"
+            className="min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-cyan-300/50 bg-slate-900 hover:bg-slate-800 text-cyan-300 text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer disabled:opacity-50"
             title="Switch Camera (Pindah Kamera Depan / Belakang)"
           >
             <SwitchCamera
               className={`w-4 h-4 shrink-0 ${isSwitchingCamera ? 'animate-spin' : ''}`}
             />
-            <span>PINDAH KAMERA</span>
+            <span className="truncate">FLIP</span>
           </button>
+
+          {/* DOKTRIN 5: SEMBUNYIKAN SHARE SCREEN DI MOBILE, TAMPILKAN HANYA DI DESKTOP */}
+          {!isMobileDevice && (
+            <TrackToggle
+              source={Track.Source.ScreenShare}
+              showIcon={true}
+              className="lk-custom-screenshare-toggle min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1.5 !px-2.5 !py-1.5 !rounded-lg !border !border-sky-300/45 !bg-slate-900 hover:!bg-slate-800 !text-sky-300 !text-[10px] sm:!text-xs !font-bold !tracking-wide !uppercase transition-all cursor-pointer"
+            >
+              <span>SCREEN</span>
+            </TrackToggle>
+          )}
 
           {/* TOMBOL REKAM AUDIO RAPAT (AUDIO ONLY - HEMAT UKURAN FILE: 28 KBPS OPUS) */}
           <button
@@ -2613,10 +3041,10 @@ function InCallWorkspace({
                 ? audioRecorder.stopRecording
                 : audioRecorder.startRecording
             }
-            className={`flex items-center justify-center gap-1.5 px-2.5 py-2 sm:px-3 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wider uppercase transition-all cursor-pointer shrink-0 ${
+            className={`min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer ${
               audioRecorder.isRecording
                 ? 'bg-red-600 hover:bg-red-500 text-white border-red-400 shadow-[0_0_18px_rgba(239,68,68,0.7)] animate-pulse'
-                : 'bg-emerald-950/40 hover:bg-emerald-900/60 text-emerald-300 border-emerald-500/50'
+                : 'bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-300 border-emerald-500/50'
             }`}
             title={
               audioRecorder.isRecording
@@ -2627,12 +3055,12 @@ function InCallWorkspace({
             {audioRecorder.isRecording ? (
               <>
                 <Square className="w-3.5 h-3.5 fill-current shrink-0" />
-                <span>STOP & SIMPAN ({audioRecorder.durationText} · {audioRecorder.estimatedSizeText})</span>
+                <span className="truncate">STOP {audioRecorder.durationText}</span>
               </>
             ) : (
               <>
                 <Mic className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>REKAM AUDIO</span>
+                <span className="truncate">REKAM AUDIO</span>
               </>
             )}
           </button>
@@ -2640,8 +3068,11 @@ function InCallWorkspace({
           {/* TOMBOL VOICE-TO-TEXT (TRANSKRIPSI UCAPAN id-ID) */}
           <button
             type="button"
-            onClick={() => setIsTranscriptOpen((prev) => !prev)}
-            className={`relative flex items-center justify-center gap-1.5 px-2.5 py-2 sm:px-3 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wider uppercase transition-all cursor-pointer shrink-0 ${
+            onClick={() => {
+              setIsChatOpen(false);
+              setIsTranscriptOpen((prev) => !prev);
+            }}
+            className={`relative min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer ${
               isTranscriptOpen || voiceToText.isListening
                 ? 'bg-cyan-400/25 text-cyan-200 border-cyan-300/70 shadow-[0_0_16px_rgba(34,211,238,0.4)]'
                 : 'bg-slate-900 hover:bg-slate-800 text-sky-200 border-sky-300/45'
@@ -2649,53 +3080,25 @@ function InCallWorkspace({
             title="Panel Voice-to-Text Transkripsi Percakapan Bahasa Indonesia (id-ID)"
           >
             <FileText className="w-4 h-4 text-cyan-300 shrink-0" />
-            <span>TRANSKRIP (VTT)</span>
+            <span className="truncate">VTT</span>
             {voiceToText.isListening && (
-              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping shrink-0" />
             )}
             {voiceToText.transcriptList.length > 0 && !isTranscriptOpen && (
-              <span className="px-1.5 py-0.2 rounded-full bg-cyan-300 text-slate-950 text-[10px] font-extrabold">
+              <span className="px-1.5 rounded-full bg-cyan-300 text-slate-950 text-[10px] font-extrabold">
                 {voiceToText.transcriptList.length}
               </span>
-            )}
-          </button>
-
-          {/* DOKTRIN 4: TOMBOL UBAH SANDI/NAMA DI TENGAH RAPAT */}
-          <button
-            type="button"
-            onClick={handlePromptChangeName}
-            className="flex items-center justify-center gap-1.5 px-2.5 py-2 sm:px-3 rounded-lg border border-sky-300/55 bg-sky-400/15 hover:bg-sky-400/25 text-sky-200 text-[10px] sm:text-xs font-bold tracking-wider uppercase transition-all cursor-pointer shrink-0"
-            title="Ubah Callsign / Nama Personel Secara Real-Time"
-          >
-            <Edit3 className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-            <span>UBAH SANDI/NAMA</span>
-          </button>
-
-          {/* DOKTRIN 1: TOMBOL SHARE LINK VTC DI CONTROL BAR */}
-          <button
-            type="button"
-            onClick={onShareVtcLink}
-            className="flex items-center justify-center gap-1.5 px-2.5 py-2 sm:px-3 rounded-lg border border-cyan-300/55 bg-cyan-400/15 hover:bg-cyan-400/25 text-cyan-200 text-[10px] sm:text-xs font-bold tracking-wider uppercase transition-all cursor-pointer shrink-0"
-            title="Bagikan Link Undangan VTC (Web Share API / Copy Clipboard)"
-          >
-            {shareLinkStatus ? (
-              <>
-                <Check className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-                <span>{shareLinkStatus}</span>
-              </>
-            ) : (
-              <>
-                <Share2 className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-                <span>SHARE LINK VTC</span>
-              </>
             )}
           </button>
 
           {/* TOMBOL CHAT REAL-TIME */}
           <button
             type="button"
-            onClick={() => setIsChatOpen((prev) => !prev)}
-            className={`relative flex items-center justify-center gap-1.5 px-2.5 py-2 sm:px-3 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wider uppercase transition-all cursor-pointer shrink-0 ${
+            onClick={() => {
+              setIsTranscriptOpen(false);
+              setIsChatOpen((prev) => !prev);
+            }}
+            className={`relative min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer ${
               isChatOpen
                 ? 'bg-sky-300 text-slate-950 border-sky-200 shadow-[0_0_16px_rgba(125,211,252,0.45)]'
                 : 'bg-slate-900 hover:bg-slate-800 text-sky-300 border-sky-300/45'
@@ -2703,52 +3106,81 @@ function InCallWorkspace({
             title="Buka Panel Chat Korespondensi Real-Time"
           >
             <MessageSquare className="w-4 h-4 shrink-0" />
-            <span>CHAT</span>
+            <span className="truncate">CHAT</span>
             {unreadChatCount > 0 && !isChatOpen && (
-              <span className="px-1.5 py-0.2 rounded-full bg-cyan-300 text-slate-950 text-[10px] font-extrabold">
+              <span className="px-1.5 rounded-full bg-cyan-300 text-slate-950 text-[10px] font-extrabold">
                 {unreadChatCount}
               </span>
             )}
           </button>
 
-          {/* TOMBOL DAFTAR PERSONEL */}
+          {/* TOMBOL ENKRIPSI DATA/FILE (AES-256-GCM) */}
           <button
             type="button"
-            onClick={() => setShowParticipantsModal(true)}
-            className="flex items-center justify-center gap-1.5 px-2.5 py-2 sm:px-3 rounded-lg border border-sky-300/40 bg-slate-900 hover:bg-slate-800 text-sky-200 text-[10px] sm:text-xs font-bold tracking-wider uppercase transition-colors cursor-pointer shrink-0"
+            onClick={() => setShowEncryptionModal(true)}
+            className={`min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer ${
+              encryptionActive
+                ? 'bg-emerald-950/85 hover:bg-emerald-900 text-emerald-200 border-emerald-400/70'
+                : 'bg-slate-900 hover:bg-slate-800 text-sky-200 border-sky-300/40'
+            }`}
+            title="Atur Passphrase Enkripsi Sisi Klien AES-256-GCM (Chat & File Ekspor)"
           >
-            <Users className="w-4 h-4 text-sky-300 shrink-0" />
-            <span>PERSONEL ({participants.length})</span>
+            {encryptionActive ? (
+              <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0" />
+            ) : (
+              <Lock className="w-4 h-4 text-sky-300 shrink-0" />
+            )}
+            <span className="truncate">{encryptionActive ? 'ENC ON' : 'ENKRIPSI'}</span>
           </button>
 
-          {/* TOMBOL MODE HEMAT DATA */}
+          {/* TOMBOL MODE AUDIO-ONLY / VIDEO PENUH */}
           <button
             type="button"
             onClick={() => onToggleLowBandwidth(!lowBandwidthMode)}
-            className={`hidden sm:flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border text-xs font-bold tracking-wider uppercase transition-all cursor-pointer shrink-0 ${
+            className={`min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer ${
               lowBandwidthMode
                 ? 'bg-amber-400 text-slate-950 border-amber-200'
                 : 'bg-slate-900 hover:bg-slate-800 text-sky-200 border-sky-300/40'
             }`}
+            title="Beralih antara Mode Audio Only (Default Multi-User Hemat Data) dan Mode Video Penuh"
           >
             {lowBandwidthMode ? (
               <Zap className="w-4 h-4 shrink-0" />
             ) : (
               <ZapOff className="w-4 h-4 text-sky-300 shrink-0" />
             )}
-            <span className="hidden md:inline">
-              {lowBandwidthMode ? 'VOICE-ONLY' : 'HEMAT DATA'}
-            </span>
+            <span className="truncate">{lowBandwidthMode ? 'AUDIO ONLY' : 'VIDEO PENUH'}</span>
+          </button>
+
+          {/* DOKTRIN 4: TOMBOL UBAH SANDI/NAMA DI TENGAH RAPAT */}
+          <button
+            type="button"
+            onClick={handlePromptChangeName}
+            className="min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-sky-300/55 bg-sky-400/15 hover:bg-sky-400/25 text-sky-200 text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer"
+            title="Ubah Callsign / Nama Personel Secara Real-Time"
+          >
+            <Edit3 className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+            <span className="truncate">NAMA</span>
+          </button>
+
+          {/* TOMBOL DAFTAR PERSONEL */}
+          <button
+            type="button"
+            onClick={() => setShowParticipantsModal(true)}
+            className="min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-sky-300/40 bg-slate-900 hover:bg-slate-800 text-sky-200 text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-colors cursor-pointer"
+          >
+            <Users className="w-4 h-4 text-sky-300 shrink-0" />
+            <span className="truncate">{participants.length} ORG</span>
           </button>
 
           {/* TOMBOL KELUAR RAPAT */}
           <button
             type="button"
             onClick={onLeave}
-            className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-red-400/80 bg-red-600/90 hover:bg-red-500 text-white text-[10px] sm:text-xs font-bold tracking-wider uppercase transition-colors cursor-pointer shrink-0"
+            className="min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg border border-red-400/80 bg-red-600/90 hover:bg-red-500 text-white text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-colors cursor-pointer"
           >
             <PhoneOff className="w-4 h-4 shrink-0" />
-            <span className="hidden sm:inline">KELUAR</span>
+            <span>KELUAR</span>
           </button>
         </div>
       </div>
@@ -2816,7 +3248,11 @@ export default function App() {
   const [isDeepLinkJoining, setIsDeepLinkJoining] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const [lowBandwidthMode, setLowBandwidthMode] = useState(false);
+  // Default multi-user: AUDIO ONLY agar hemat bandwidth & perangkat tetap dingin
+  const [lowBandwidthMode, setLowBandwidthMode] = useState(true);
+  // Passphrase enkripsi sisi klien AES-256-GCM (khusus Data Channel & file ekspor; hanya di memori)
+  const [encryptionPassphrase, setEncryptionPassphrase] = useState('');
+  const [showLobbyPassphrase, setShowLobbyPassphrase] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [shareLinkStatus, setShareLinkStatus] = useState('');
@@ -3108,11 +3544,13 @@ export default function App() {
   const isCallsignEmpty = !participantName.trim();
 
   return (
-    /* PEMBUNGKUS UTAMA: TEMA ELEGANT LIGHT BLUE & FULL SCREEN FIT TANPA SCROLLBAR */
+    /* PEMBUNGKUS UTAMA: Safe Area & Overflow Aman (Scrollable di Lobby, Full Fit di In-Call) */
     <div
-      className={`flex flex-col h-[100dvh] w-full overflow-hidden font-mono bg-slate-900 text-sky-300 select-none ${
-        lowBandwidthMode ? 'low-bandwidth-active' : ''
-      }`}
+      className={`flex flex-col w-full font-mono bg-slate-900 text-sky-300 select-none ${
+        appState === 'IN_CALL'
+          ? 'h-[100dvh] overflow-hidden'
+          : 'min-h-[100dvh] overflow-x-hidden'
+      } ${lowBandwidthMode ? 'low-bandwidth-active' : ''}`}
     >
       {isDeepLinkJoining && appState === 'LOBBY' && (
         <div className="flex-1 flex flex-col items-center justify-center p-6 bg-blue-950 text-center">
@@ -3127,22 +3565,22 @@ export default function App() {
             ROOM: {roomName} · CALLSIGN: {participantName}
           </p>
           <p className="text-xs text-slate-400 mt-3 max-w-sm">
-            Menghubungi endpoint /api/token dan menginisialisasi kanal enkripsi LiveKit WebRTC...
+            Menghubungi endpoint /api/livekit-token dan menginisialisasi jalur WSS/SRTP LiveKit Cloud...
           </p>
         </div>
       )}
 
       {!isDeepLinkJoining && appState === 'LOBBY' && (
         <>
-          <header className="shrink-0 bg-blue-950/95 border-b border-sky-300/30 px-4 py-2.5 sm:px-6 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <header className="shrink-0 bg-blue-950/95 border-b border-sky-300/30 px-3 sm:px-6 pb-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 basis-[230px]">
               <TacticalRadarLogo className="w-9 h-9 shrink-0" />
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h1 className="text-xs sm:text-base md:text-lg font-bold tracking-wider text-sky-300 truncate">
                     TACTICAL VIDCOMM DISKOMLEKAU
                   </h1>
-                  <TniAuLogo className="w-9 h-9 shrink-0" />
+                  <TniAuLogo className="w-8 h-8 sm:w-9 sm:h-9 shrink-0" />
                 </div>
                 <p className="text-[10px] sm:text-xs text-blue-400 tracking-widest truncate">
                   SECURE COMMAND & COORDINATION TELECONFERENCE
@@ -3150,13 +3588,13 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2">
               <PWAInstallButton />
 
               <button
                 type="button"
                 onClick={handleShareVtcLink}
-                className="px-3 py-1.5 rounded-lg bg-cyan-400/15 hover:bg-cyan-400/25 border border-cyan-300/50 text-cyan-200 text-xs font-bold tracking-wider uppercase flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                className="min-h-[40px] px-3 py-1.5 rounded-lg bg-cyan-400/15 hover:bg-cyan-400/25 border border-cyan-300/50 text-cyan-200 text-xs font-bold tracking-wider uppercase flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="Share Link VTC (Web Share API / Salin Clipboard)"
               >
                 {shareLinkStatus ? (
@@ -3167,7 +3605,7 @@ export default function App() {
                 ) : (
                   <>
                     <Share2 className="w-4 h-4 text-cyan-300" />
-                    <span className="hidden sm:inline">SHARE LINK VTC</span>
+                    <span>SHARE LINK VTC</span>
                   </>
                 )}
               </button>
@@ -3175,15 +3613,15 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setShowQrModal(true)}
-                className="px-3 py-1.5 rounded-lg bg-sky-400/15 hover:bg-sky-400/25 border border-sky-300/50 text-sky-300 text-xs font-bold tracking-wider uppercase flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                className="min-h-[40px] px-3 py-1.5 rounded-lg bg-sky-400/15 hover:bg-sky-400/25 border border-sky-300/50 text-sky-300 text-xs font-bold tracking-wider uppercase flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <QrCode className="w-4 h-4 text-cyan-300" />
-                <span className="hidden md:inline">QR UNDANGAN</span>
+                <span>QR UNDANGAN</span>
               </button>
             </div>
           </header>
 
-          <main className="flex-1 min-h-0 flex items-center justify-center p-3 sm:p-6 overflow-y-auto relative bg-gradient-to-b from-slate-900 via-blue-950/90 to-slate-900">
+          <main className="flex-1 flex items-center justify-center p-3 sm:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto relative bg-gradient-to-b from-slate-900 via-blue-950/90 to-slate-900">
             <div
               className="absolute inset-0 pointer-events-none opacity-15"
               style={{
@@ -3305,11 +3743,11 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-0.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                   <button
                     type="button"
                     onClick={() => setShowAdvancedConfig(!showAdvancedConfig)}
-                    className="text-[11px] text-blue-400 hover:text-sky-300 flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[38px] text-[11px] text-blue-400 hover:text-sky-300 flex items-center gap-1.5 cursor-pointer"
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5" />
                     <span>
@@ -3322,14 +3760,63 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setLowBandwidthMode(!lowBandwidthMode)}
-                    className={`text-[10px] px-2.5 py-1 rounded border font-bold tracking-wider uppercase cursor-pointer ${
+                    className={`min-h-[38px] text-[10px] px-2.5 py-1.5 rounded-lg border font-bold tracking-wider uppercase cursor-pointer ${
                       lowBandwidthMode
                         ? 'bg-amber-400/20 border-amber-300 text-amber-300'
-                        : 'bg-blue-950/70 border-sky-300/30 text-sky-300 hover:border-cyan-300'
+                        : 'bg-blue-950/70 border-sky-300/35 text-sky-200 hover:border-cyan-300'
                     }`}
                   >
-                    {lowBandwidthMode ? '✓ VOICE-ONLY AKTIF' : 'MODE VIDEO PENUH'}
+                    {lowBandwidthMode
+                      ? '✓ AUDIO ONLY (DEFAULT MULTI-USER)'
+                      : 'MODE VIDEO PENUH'}
                   </button>
+                </div>
+
+                {!lowBandwidthMode && (
+                  <div className="p-2.5 rounded-lg bg-amber-950/55 border border-amber-400/40 text-[11px] text-amber-200 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                    <span>
+                      Mode Video Penuh dapat membuat HP/tablet cepat panas atau lag pada rapat banyak peserta. Grid otomatis menampilkan 4 tile per halaman.
+                    </span>
+                  </div>
+                )}
+
+                {/* Input Opsional Passphrase AES-256-GCM (Data Channel & File Ekspor) */}
+                <div className="p-3 rounded-xl bg-emerald-950/25 border border-emerald-400/30 space-y-1.5">
+                  <label
+                    htmlFor="lobby-aes-passphrase"
+                    className="block text-[10px] font-bold uppercase tracking-wider text-emerald-300 flex items-center justify-between gap-2"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>Passphrase AES-256-GCM (Opsional — Data/File)</span>
+                    </span>
+                    <span className={encryptionPassphrase.trim() ? 'text-emerald-200' : 'text-slate-400'}>
+                      {encryptionPassphrase.trim() ? 'AKTIF' : 'NONAKTIF'}
+                    </span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="lobby-aes-passphrase"
+                      type={showLobbyPassphrase ? 'text' : 'password'}
+                      value={encryptionPassphrase}
+                      onChange={(e) => setEncryptionPassphrase(e.target.value)}
+                      autoComplete="new-password"
+                      placeholder="Kosongkan jika tidak perlu enkripsi lokal chat/file"
+                      className="w-full pl-3 pr-10 py-2 min-h-[40px] text-xs font-mono bg-slate-950/80 border border-emerald-400/35 rounded-lg text-emerald-100 placeholder-slate-500 focus:outline-none focus:border-emerald-300"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowLobbyPassphrase((p) => !p)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-emerald-300/80 hover:text-emerald-200 cursor-pointer"
+                      title={showLobbyPassphrase ? 'Sembunyikan' : 'Tampilkan'}
+                    >
+                      {showLobbyPassphrase ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-slate-400 leading-snug">
+                    Hanya di memori sesi (tidak di-hardcode/disimpan). Transport suara/video menggunakan <strong>WSS/SRTP</strong> LiveKit Cloud.
+                  </p>
                 </div>
 
                 {showAdvancedConfig && (
@@ -3412,10 +3899,11 @@ export default function App() {
                 </div>
               </form>
 
-              <div className="mt-4 pt-3 border-t border-sky-300/20 flex items-center justify-between text-[10px] sm:text-[11px] text-blue-400">
-                <span className="inline-flex items-center gap-1.5 text-sky-300 font-semibold">
-                  <Lock className="w-3.5 h-3.5 text-cyan-300" />
-                  SMART GRID 2X2 · GPS TELEMETRY HUD
+              <div className="mt-4 pt-3 border-t border-sky-300/20 flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-[11px] text-blue-400">
+                <span className="inline-flex items-center gap-1.5 text-emerald-300 font-semibold">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  WSS/SRTP LiveKit Cloud
+                  {encryptionPassphrase.trim() ? ' · AES-256-GCM (DATA/FILE)' : ''}
                 </span>
                 <span>DISKOMLEKAU · TNI AU</span>
               </div>
@@ -3450,6 +3938,8 @@ export default function App() {
             onOpenQrModal={() => setShowQrModal(true)}
             onShareVtcLink={handleShareVtcLink}
             shareLinkStatus={shareLinkStatus}
+            encryptionPassphrase={encryptionPassphrase}
+            onChangeEncryptionPassphrase={setEncryptionPassphrase}
           />
         </LiveKitRoom>
       )}
