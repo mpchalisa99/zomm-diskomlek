@@ -1,119 +1,112 @@
 package id.mil.tniau.diskomlekau.vidcomm;
 
-import android.Manifest;
-import android.content.pm.PackageManager;
-import android.net.Uri;
-import android.os.Build;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.view.WindowManager;
-import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
-import com.getcapacitor.BridgeWebChromeClient;
-import java.util.ArrayList;
-import java.util.List;
+import com.getcapacitor.BridgeWebViewClient;
 
 public class MainActivity extends BridgeActivity {
-    private static final int RUNTIME_PERMISSIONS_REQUEST_CODE = 1001;
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Jaga layar tetap menyala saat rapat VTC berlangsung
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-
-        configureWebViewForWebRtc();
-        requestRequiredRuntimePermissions();
-    }
-
-    @Override
-    public void onResume() {
-        super.onResume();
-        configureWebViewForWebRtc();
-    }
-
-    private void configureWebViewForWebRtc() {
-        if (bridge == null || bridge.getWebView() == null) {
-            return;
+        try {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } catch (Throwable ignored) {
+            // Jangan biarkan flag window menghentikan startup aplikasi
         }
-        WebView webView = bridge.getWebView();
-        webView.setKeepScreenOn(true);
-        WebSettings settings = webView.getSettings();
-        // Izinkan video/audio LiveKit autoplay tanpa perlu ketukan tambahan
-        settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setDomStorageEnabled(true);
-        settings.setJavaScriptEnabled(true);
 
-        // Subclass BridgeWebChromeClient agar handler upload file Capacitor tetap utuh
-        // sambil memastikan getUserMedia WebRTC (kamera & mic) langsung diizinkan
-        // setelah izin runtime Android diberikan.
-        webView.setWebChromeClient(new BridgeWebChromeClient(bridge) {
-            @Override
-            public void onPermissionRequest(final PermissionRequest request) {
-                runOnUiThread(() -> {
-                    if (request == null) {
-                        return;
-                    }
-                    String[] resources = request.getResources();
-                    boolean needsCamera = false;
-                    boolean needsAudio = false;
-                    for (String res : resources) {
-                        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) {
-                            needsCamera = true;
-                        } else if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) {
-                            needsAudio = true;
+        // Jalankan konfigurasi WebView secara asinkron setelah Bridge & DOM siap.
+        // PENTING: Jangan memanggil new BridgeWebChromeClient(bridge) di sini atau di onResume(),
+        // karena BridgeWebChromeClient memanggil registerForActivityResult() yang akan
+        // melempar IllegalStateException dan menyebabkan force close saat aplikasi dibuka.
+        try {
+            if (bridge != null && bridge.getWebView() != null) {
+                final WebView webView = bridge.getWebView();
+                webView.post(() -> configureWebViewSafely(webView));
+            }
+        } catch (Throwable ignored) {
+            // Tetap buka aplikasi ke layar utama
+        }
+    }
+
+    private void configureWebViewSafely(WebView webView) {
+        try {
+            webView.setBackgroundColor(Color.parseColor("#0f172a"));
+            webView.setKeepScreenOn(true);
+
+            WebSettings settings = webView.getSettings();
+            settings.setJavaScriptEnabled(true);
+            settings.setDomStorageEnabled(true);
+            settings.setMediaPlaybackRequiresUserGesture(false);
+
+            // Pasang fallback aman bila WebView gagal memuat halaman remote/lokal
+            if (bridge != null) {
+                webView.setWebViewClient(new BridgeWebViewClient(bridge) {
+                    @Override
+                    public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                        try {
+                            if (request != null && request.isForMainFrame()) {
+                                String failingUrl = request.getUrl() != null ? request.getUrl().toString() : "";
+                                // Hanya tampilkan layar fallback untuk URL eksternal (http/https remote),
+                                // atau jika file utama gagal dimuat sama sekali.
+                                if (!failingUrl.isEmpty() && !failingUrl.startsWith("data:")) {
+                                    renderSafeErrorPage(view);
+                                    return;
+                                }
+                            }
+                        } catch (Throwable ignored) {
+                            // Lanjut ke handler default bila perlu
                         }
+                        super.onReceivedError(view, request, error);
                     }
 
-                    boolean cameraOk = !needsCamera ||
-                        ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
-                    boolean audioOk = !needsAudio ||
-                        ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
-
-                    Uri origin = request.getOrigin();
-                    boolean sameAppOrigin = origin != null
-                        && origin.getScheme() != null
-                        && origin.getHost() != null
-                        && origin.getScheme().equalsIgnoreCase(bridge.getScheme())
-                        && origin.getHost().equalsIgnoreCase(bridge.getHost());
-
-                    if (cameraOk && audioOk && sameAppOrigin) {
-                        request.grant(resources);
-                    } else {
-                        super.onPermissionRequest(request);
+                    @Override
+                    public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                        try {
+                            // Tangani crash renderer WebView tanpa mematikan seluruh proses APK
+                            if (view != null) {
+                                view.reload();
+                            }
+                            return true;
+                        } catch (Throwable ignored) {
+                            return super.onRenderProcessGone(view, detail);
+                        }
                     }
                 });
             }
-        });
+        } catch (Throwable ignored) {
+            // Jangan crash jika WebView belum sepenuhnya siap di perangkat tertentu
+        }
     }
 
-    private void requestRequiredRuntimePermissions() {
-        List<String> required = new ArrayList<>();
-        required.add(Manifest.permission.CAMERA);
-        required.add(Manifest.permission.RECORD_AUDIO);
-        required.add(Manifest.permission.ACCESS_FINE_LOCATION);
-        required.add(Manifest.permission.ACCESS_COARSE_LOCATION);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            required.add(Manifest.permission.BLUETOOTH_CONNECT);
-        }
-
-        List<String> missing = new ArrayList<>();
-        for (String perm : required) {
-            if (ContextCompat.checkSelfPermission(this, perm) != PackageManager.PERMISSION_GRANTED) {
-                missing.add(perm);
-            }
-        }
-
-        if (!missing.isEmpty()) {
-            ActivityCompat.requestPermissions(
-                this,
-                missing.toArray(new String[0]),
-                RUNTIME_PERMISSIONS_REQUEST_CODE
-            );
+    private void renderSafeErrorPage(WebView view) {
+        try {
+            String html = "<!doctype html><html lang='id'><head><meta charset='utf-8'/>"
+                + "<meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'/>"
+                + "<title>VIDCOMM DISKOMLEKAU</title>"
+                + "<style>"
+                + "body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;"
+                + "background:#0f172a;color:#e0f2fe;font-family:system-ui,-apple-system,sans-serif;padding:24px;text-align:center}"
+                + ".card{max-width:360px;background:#1e293b;border:1px solid rgba(56,189,248,.4);border-radius:16px;padding:24px}"
+                + "h2{margin:0 0 8px;color:#7dd3fc;font-size:16px;letter-spacing:.06em}"
+                + "p{margin:0 0 18px;color:#cbd5e1;font-size:13px;line-height:1.5}"
+                + "button{background:#38bdf8;color:#0f172a;border:0;border-radius:10px;padding:12px 20px;"
+                + "font-weight:700;font-size:13px;width:100%;cursor:pointer}"
+                + "</style></head><body><div class='card'>"
+                + "<h2>VIDCOMM DISKOMLEKAU</h2>"
+                + "<p>Koneksi halaman terputus atau gagal dimuat. Periksa jaringan lalu muat ulang aplikasi.</p>"
+                + "<button onclick=\"location.href='https://localhost/'\">MUAT ULANG</button>"
+                + "</div></body></html>";
+            view.loadDataWithBaseURL("https://localhost/", html, "text/html", "UTF-8", null);
+        } catch (Throwable ignored) {
+            // Hindari exception sekunder
         }
     }
 }

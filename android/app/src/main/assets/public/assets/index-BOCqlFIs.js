@@ -50,264 +50,6 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 		fetch(link.href, fetchOpts);
 	}
 })();
-// node_modules/scheduler/cjs/scheduler.production.js
-/**
-* @license React
-* scheduler.production.js
-*
-* Copyright (c) Meta Platforms, Inc. and affiliates.
-*
-* This source code is licensed under the MIT license found in the
-* LICENSE file in the root directory of this source tree.
-*/
-var require_scheduler_production = /* @__PURE__ */ __commonJSMin(((exports) => {
-	function push(heap, node) {
-		var index = heap.length;
-		heap.push(node);
-		a: for (; 0 < index;) {
-			var parentIndex = index - 1 >>> 1, parent = heap[parentIndex];
-			if (0 < compare(parent, node)) heap[parentIndex] = node, heap[index] = parent, index = parentIndex;
-			else break a;
-		}
-	}
-	function peek(heap) {
-		return 0 === heap.length ? null : heap[0];
-	}
-	function pop(heap) {
-		if (0 === heap.length) return null;
-		var first = heap[0], last = heap.pop();
-		if (last !== first) {
-			heap[0] = last;
-			a: for (var index = 0, length = heap.length, halfLength = length >>> 1; index < halfLength;) {
-				var leftIndex = 2 * (index + 1) - 1, left = heap[leftIndex], rightIndex = leftIndex + 1, right = heap[rightIndex];
-				if (0 > compare(left, last)) rightIndex < length && 0 > compare(right, left) ? (heap[index] = right, heap[rightIndex] = last, index = rightIndex) : (heap[index] = left, heap[leftIndex] = last, index = leftIndex);
-				else if (rightIndex < length && 0 > compare(right, last)) heap[index] = right, heap[rightIndex] = last, index = rightIndex;
-				else break a;
-			}
-		}
-		return first;
-	}
-	function compare(a, b) {
-		var diff = a.sortIndex - b.sortIndex;
-		return 0 !== diff ? diff : a.id - b.id;
-	}
-	exports.unstable_now = void 0;
-	if ("object" === typeof performance && "function" === typeof performance.now) {
-		var localPerformance = performance;
-		exports.unstable_now = function() {
-			return localPerformance.now();
-		};
-	} else {
-		var localDate = Date, initialTime = localDate.now();
-		exports.unstable_now = function() {
-			return localDate.now() - initialTime;
-		};
-	}
-	var taskQueue = [];
-	var timerQueue = [];
-	var taskIdCounter = 1;
-	var currentTask = null;
-	var currentPriorityLevel = 3;
-	var isPerformingWork = !1;
-	var isHostCallbackScheduled = !1;
-	var isHostTimeoutScheduled = !1;
-	var needsPaint = !1;
-	var localSetTimeout = "function" === typeof setTimeout ? setTimeout : null;
-	var localClearTimeout = "function" === typeof clearTimeout ? clearTimeout : null;
-	var localSetImmediate = "undefined" !== typeof setImmediate ? setImmediate : null;
-	function advanceTimers(currentTime) {
-		for (var timer = peek(timerQueue); null !== timer;) {
-			if (null === timer.callback) pop(timerQueue);
-			else if (timer.startTime <= currentTime) pop(timerQueue), timer.sortIndex = timer.expirationTime, push(taskQueue, timer);
-			else break;
-			timer = peek(timerQueue);
-		}
-	}
-	function handleTimeout(currentTime) {
-		isHostTimeoutScheduled = !1;
-		advanceTimers(currentTime);
-		if (!isHostCallbackScheduled) if (null !== peek(taskQueue)) isHostCallbackScheduled = !0, isMessageLoopRunning || (isMessageLoopRunning = !0, schedulePerformWorkUntilDeadline());
-		else {
-			var firstTimer = peek(timerQueue);
-			null !== firstTimer && requestHostTimeout(handleTimeout, firstTimer.startTime - currentTime);
-		}
-	}
-	var isMessageLoopRunning = !1;
-	var taskTimeoutID = -1;
-	var frameInterval = 5;
-	var startTime = -1;
-	function shouldYieldToHost() {
-		return needsPaint ? !0 : exports.unstable_now() - startTime < frameInterval ? !1 : !0;
-	}
-	function performWorkUntilDeadline() {
-		needsPaint = !1;
-		if (isMessageLoopRunning) {
-			var currentTime = exports.unstable_now();
-			startTime = currentTime;
-			var hasMoreWork = !0;
-			try {
-				a: {
-					isHostCallbackScheduled = !1;
-					isHostTimeoutScheduled && (isHostTimeoutScheduled = !1, localClearTimeout(taskTimeoutID), taskTimeoutID = -1);
-					isPerformingWork = !0;
-					var previousPriorityLevel = currentPriorityLevel;
-					try {
-						b: {
-							advanceTimers(currentTime);
-							for (currentTask = peek(taskQueue); null !== currentTask && !(currentTask.expirationTime > currentTime && shouldYieldToHost());) {
-								var callback = currentTask.callback;
-								if ("function" === typeof callback) {
-									currentTask.callback = null;
-									currentPriorityLevel = currentTask.priorityLevel;
-									var continuationCallback = callback(currentTask.expirationTime <= currentTime);
-									currentTime = exports.unstable_now();
-									if ("function" === typeof continuationCallback) {
-										currentTask.callback = continuationCallback;
-										advanceTimers(currentTime);
-										hasMoreWork = !0;
-										break b;
-									}
-									currentTask === peek(taskQueue) && pop(taskQueue);
-									advanceTimers(currentTime);
-								} else pop(taskQueue);
-								currentTask = peek(taskQueue);
-							}
-							if (null !== currentTask) hasMoreWork = !0;
-							else {
-								var firstTimer = peek(timerQueue);
-								null !== firstTimer && requestHostTimeout(handleTimeout, firstTimer.startTime - currentTime);
-								hasMoreWork = !1;
-							}
-						}
-						break a;
-					} finally {
-						currentTask = null, currentPriorityLevel = previousPriorityLevel, isPerformingWork = !1;
-					}
-					hasMoreWork = void 0;
-				}
-			} finally {
-				hasMoreWork ? schedulePerformWorkUntilDeadline() : isMessageLoopRunning = !1;
-			}
-		}
-	}
-	var schedulePerformWorkUntilDeadline;
-	if ("function" === typeof localSetImmediate) schedulePerformWorkUntilDeadline = function() {
-		localSetImmediate(performWorkUntilDeadline);
-	};
-	else if ("undefined" !== typeof MessageChannel) {
-		var channel = new MessageChannel(), port = channel.port2;
-		channel.port1.onmessage = performWorkUntilDeadline;
-		schedulePerformWorkUntilDeadline = function() {
-			port.postMessage(null);
-		};
-	} else schedulePerformWorkUntilDeadline = function() {
-		localSetTimeout(performWorkUntilDeadline, 0);
-	};
-	function requestHostTimeout(callback, ms) {
-		taskTimeoutID = localSetTimeout(function() {
-			callback(exports.unstable_now());
-		}, ms);
-	}
-	exports.unstable_IdlePriority = 5;
-	exports.unstable_ImmediatePriority = 1;
-	exports.unstable_LowPriority = 4;
-	exports.unstable_NormalPriority = 3;
-	exports.unstable_Profiling = null;
-	exports.unstable_UserBlockingPriority = 2;
-	exports.unstable_cancelCallback = function(task) {
-		task.callback = null;
-	};
-	exports.unstable_forceFrameRate = function(fps) {
-		0 > fps || 125 < fps ? console.error("forceFrameRate takes a positive int between 0 and 125, forcing frame rates higher than 125 fps is not supported") : frameInterval = 0 < fps ? Math.floor(1e3 / fps) : 5;
-	};
-	exports.unstable_getCurrentPriorityLevel = function() {
-		return currentPriorityLevel;
-	};
-	exports.unstable_next = function(eventHandler) {
-		switch (currentPriorityLevel) {
-			case 1:
-			case 2:
-			case 3:
-				var priorityLevel = 3;
-				break;
-			default: priorityLevel = currentPriorityLevel;
-		}
-		var previousPriorityLevel = currentPriorityLevel;
-		currentPriorityLevel = priorityLevel;
-		try {
-			return eventHandler();
-		} finally {
-			currentPriorityLevel = previousPriorityLevel;
-		}
-	};
-	exports.unstable_requestPaint = function() {
-		needsPaint = !0;
-	};
-	exports.unstable_runWithPriority = function(priorityLevel, eventHandler) {
-		switch (priorityLevel) {
-			case 1:
-			case 2:
-			case 3:
-			case 4:
-			case 5: break;
-			default: priorityLevel = 3;
-		}
-		var previousPriorityLevel = currentPriorityLevel;
-		currentPriorityLevel = priorityLevel;
-		try {
-			return eventHandler();
-		} finally {
-			currentPriorityLevel = previousPriorityLevel;
-		}
-	};
-	exports.unstable_scheduleCallback = function(priorityLevel, callback, options) {
-		var currentTime = exports.unstable_now();
-		"object" === typeof options && null !== options ? (options = options.delay, options = "number" === typeof options && 0 < options ? currentTime + options : currentTime) : options = currentTime;
-		switch (priorityLevel) {
-			case 1:
-				var timeout = -1;
-				break;
-			case 2:
-				timeout = 250;
-				break;
-			case 5:
-				timeout = 1073741823;
-				break;
-			case 4:
-				timeout = 1e4;
-				break;
-			default: timeout = 5e3;
-		}
-		timeout = options + timeout;
-		priorityLevel = {
-			id: taskIdCounter++,
-			callback,
-			priorityLevel,
-			startTime: options,
-			expirationTime: timeout,
-			sortIndex: -1
-		};
-		options > currentTime ? (priorityLevel.sortIndex = options, push(timerQueue, priorityLevel), null === peek(taskQueue) && priorityLevel === peek(timerQueue) && (isHostTimeoutScheduled ? (localClearTimeout(taskTimeoutID), taskTimeoutID = -1) : isHostTimeoutScheduled = !0, requestHostTimeout(handleTimeout, options - currentTime))) : (priorityLevel.sortIndex = timeout, push(taskQueue, priorityLevel), isHostCallbackScheduled || isPerformingWork || (isHostCallbackScheduled = !0, isMessageLoopRunning || (isMessageLoopRunning = !0, schedulePerformWorkUntilDeadline())));
-		return priorityLevel;
-	};
-	exports.unstable_shouldYield = shouldYieldToHost;
-	exports.unstable_wrapCallback = function(callback) {
-		var parentPriorityLevel = currentPriorityLevel;
-		return function() {
-			var previousPriorityLevel = currentPriorityLevel;
-			currentPriorityLevel = parentPriorityLevel;
-			try {
-				return callback.apply(this, arguments);
-			} finally {
-				currentPriorityLevel = previousPriorityLevel;
-			}
-		};
-	};
-}));
-// node_modules/scheduler/index.js
-var require_scheduler = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	module.exports = require_scheduler_production();
-}));
 // node_modules/react/cjs/react.production.js
 /**
 * @license React
@@ -697,6 +439,264 @@ var require_react_production = /* @__PURE__ */ __commonJSMin(((exports) => {
 // node_modules/react/index.js
 var require_react = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	module.exports = require_react_production();
+}));
+// node_modules/scheduler/cjs/scheduler.production.js
+/**
+* @license React
+* scheduler.production.js
+*
+* Copyright (c) Meta Platforms, Inc. and affiliates.
+*
+* This source code is licensed under the MIT license found in the
+* LICENSE file in the root directory of this source tree.
+*/
+var require_scheduler_production = /* @__PURE__ */ __commonJSMin(((exports) => {
+	function push(heap, node) {
+		var index = heap.length;
+		heap.push(node);
+		a: for (; 0 < index;) {
+			var parentIndex = index - 1 >>> 1, parent = heap[parentIndex];
+			if (0 < compare(parent, node)) heap[parentIndex] = node, heap[index] = parent, index = parentIndex;
+			else break a;
+		}
+	}
+	function peek(heap) {
+		return 0 === heap.length ? null : heap[0];
+	}
+	function pop(heap) {
+		if (0 === heap.length) return null;
+		var first = heap[0], last = heap.pop();
+		if (last !== first) {
+			heap[0] = last;
+			a: for (var index = 0, length = heap.length, halfLength = length >>> 1; index < halfLength;) {
+				var leftIndex = 2 * (index + 1) - 1, left = heap[leftIndex], rightIndex = leftIndex + 1, right = heap[rightIndex];
+				if (0 > compare(left, last)) rightIndex < length && 0 > compare(right, left) ? (heap[index] = right, heap[rightIndex] = last, index = rightIndex) : (heap[index] = left, heap[leftIndex] = last, index = leftIndex);
+				else if (rightIndex < length && 0 > compare(right, last)) heap[index] = right, heap[rightIndex] = last, index = rightIndex;
+				else break a;
+			}
+		}
+		return first;
+	}
+	function compare(a, b) {
+		var diff = a.sortIndex - b.sortIndex;
+		return 0 !== diff ? diff : a.id - b.id;
+	}
+	exports.unstable_now = void 0;
+	if ("object" === typeof performance && "function" === typeof performance.now) {
+		var localPerformance = performance;
+		exports.unstable_now = function() {
+			return localPerformance.now();
+		};
+	} else {
+		var localDate = Date, initialTime = localDate.now();
+		exports.unstable_now = function() {
+			return localDate.now() - initialTime;
+		};
+	}
+	var taskQueue = [];
+	var timerQueue = [];
+	var taskIdCounter = 1;
+	var currentTask = null;
+	var currentPriorityLevel = 3;
+	var isPerformingWork = !1;
+	var isHostCallbackScheduled = !1;
+	var isHostTimeoutScheduled = !1;
+	var needsPaint = !1;
+	var localSetTimeout = "function" === typeof setTimeout ? setTimeout : null;
+	var localClearTimeout = "function" === typeof clearTimeout ? clearTimeout : null;
+	var localSetImmediate = "undefined" !== typeof setImmediate ? setImmediate : null;
+	function advanceTimers(currentTime) {
+		for (var timer = peek(timerQueue); null !== timer;) {
+			if (null === timer.callback) pop(timerQueue);
+			else if (timer.startTime <= currentTime) pop(timerQueue), timer.sortIndex = timer.expirationTime, push(taskQueue, timer);
+			else break;
+			timer = peek(timerQueue);
+		}
+	}
+	function handleTimeout(currentTime) {
+		isHostTimeoutScheduled = !1;
+		advanceTimers(currentTime);
+		if (!isHostCallbackScheduled) if (null !== peek(taskQueue)) isHostCallbackScheduled = !0, isMessageLoopRunning || (isMessageLoopRunning = !0, schedulePerformWorkUntilDeadline());
+		else {
+			var firstTimer = peek(timerQueue);
+			null !== firstTimer && requestHostTimeout(handleTimeout, firstTimer.startTime - currentTime);
+		}
+	}
+	var isMessageLoopRunning = !1;
+	var taskTimeoutID = -1;
+	var frameInterval = 5;
+	var startTime = -1;
+	function shouldYieldToHost() {
+		return needsPaint ? !0 : exports.unstable_now() - startTime < frameInterval ? !1 : !0;
+	}
+	function performWorkUntilDeadline() {
+		needsPaint = !1;
+		if (isMessageLoopRunning) {
+			var currentTime = exports.unstable_now();
+			startTime = currentTime;
+			var hasMoreWork = !0;
+			try {
+				a: {
+					isHostCallbackScheduled = !1;
+					isHostTimeoutScheduled && (isHostTimeoutScheduled = !1, localClearTimeout(taskTimeoutID), taskTimeoutID = -1);
+					isPerformingWork = !0;
+					var previousPriorityLevel = currentPriorityLevel;
+					try {
+						b: {
+							advanceTimers(currentTime);
+							for (currentTask = peek(taskQueue); null !== currentTask && !(currentTask.expirationTime > currentTime && shouldYieldToHost());) {
+								var callback = currentTask.callback;
+								if ("function" === typeof callback) {
+									currentTask.callback = null;
+									currentPriorityLevel = currentTask.priorityLevel;
+									var continuationCallback = callback(currentTask.expirationTime <= currentTime);
+									currentTime = exports.unstable_now();
+									if ("function" === typeof continuationCallback) {
+										currentTask.callback = continuationCallback;
+										advanceTimers(currentTime);
+										hasMoreWork = !0;
+										break b;
+									}
+									currentTask === peek(taskQueue) && pop(taskQueue);
+									advanceTimers(currentTime);
+								} else pop(taskQueue);
+								currentTask = peek(taskQueue);
+							}
+							if (null !== currentTask) hasMoreWork = !0;
+							else {
+								var firstTimer = peek(timerQueue);
+								null !== firstTimer && requestHostTimeout(handleTimeout, firstTimer.startTime - currentTime);
+								hasMoreWork = !1;
+							}
+						}
+						break a;
+					} finally {
+						currentTask = null, currentPriorityLevel = previousPriorityLevel, isPerformingWork = !1;
+					}
+					hasMoreWork = void 0;
+				}
+			} finally {
+				hasMoreWork ? schedulePerformWorkUntilDeadline() : isMessageLoopRunning = !1;
+			}
+		}
+	}
+	var schedulePerformWorkUntilDeadline;
+	if ("function" === typeof localSetImmediate) schedulePerformWorkUntilDeadline = function() {
+		localSetImmediate(performWorkUntilDeadline);
+	};
+	else if ("undefined" !== typeof MessageChannel) {
+		var channel = new MessageChannel(), port = channel.port2;
+		channel.port1.onmessage = performWorkUntilDeadline;
+		schedulePerformWorkUntilDeadline = function() {
+			port.postMessage(null);
+		};
+	} else schedulePerformWorkUntilDeadline = function() {
+		localSetTimeout(performWorkUntilDeadline, 0);
+	};
+	function requestHostTimeout(callback, ms) {
+		taskTimeoutID = localSetTimeout(function() {
+			callback(exports.unstable_now());
+		}, ms);
+	}
+	exports.unstable_IdlePriority = 5;
+	exports.unstable_ImmediatePriority = 1;
+	exports.unstable_LowPriority = 4;
+	exports.unstable_NormalPriority = 3;
+	exports.unstable_Profiling = null;
+	exports.unstable_UserBlockingPriority = 2;
+	exports.unstable_cancelCallback = function(task) {
+		task.callback = null;
+	};
+	exports.unstable_forceFrameRate = function(fps) {
+		0 > fps || 125 < fps ? console.error("forceFrameRate takes a positive int between 0 and 125, forcing frame rates higher than 125 fps is not supported") : frameInterval = 0 < fps ? Math.floor(1e3 / fps) : 5;
+	};
+	exports.unstable_getCurrentPriorityLevel = function() {
+		return currentPriorityLevel;
+	};
+	exports.unstable_next = function(eventHandler) {
+		switch (currentPriorityLevel) {
+			case 1:
+			case 2:
+			case 3:
+				var priorityLevel = 3;
+				break;
+			default: priorityLevel = currentPriorityLevel;
+		}
+		var previousPriorityLevel = currentPriorityLevel;
+		currentPriorityLevel = priorityLevel;
+		try {
+			return eventHandler();
+		} finally {
+			currentPriorityLevel = previousPriorityLevel;
+		}
+	};
+	exports.unstable_requestPaint = function() {
+		needsPaint = !0;
+	};
+	exports.unstable_runWithPriority = function(priorityLevel, eventHandler) {
+		switch (priorityLevel) {
+			case 1:
+			case 2:
+			case 3:
+			case 4:
+			case 5: break;
+			default: priorityLevel = 3;
+		}
+		var previousPriorityLevel = currentPriorityLevel;
+		currentPriorityLevel = priorityLevel;
+		try {
+			return eventHandler();
+		} finally {
+			currentPriorityLevel = previousPriorityLevel;
+		}
+	};
+	exports.unstable_scheduleCallback = function(priorityLevel, callback, options) {
+		var currentTime = exports.unstable_now();
+		"object" === typeof options && null !== options ? (options = options.delay, options = "number" === typeof options && 0 < options ? currentTime + options : currentTime) : options = currentTime;
+		switch (priorityLevel) {
+			case 1:
+				var timeout = -1;
+				break;
+			case 2:
+				timeout = 250;
+				break;
+			case 5:
+				timeout = 1073741823;
+				break;
+			case 4:
+				timeout = 1e4;
+				break;
+			default: timeout = 5e3;
+		}
+		timeout = options + timeout;
+		priorityLevel = {
+			id: taskIdCounter++,
+			callback,
+			priorityLevel,
+			startTime: options,
+			expirationTime: timeout,
+			sortIndex: -1
+		};
+		options > currentTime ? (priorityLevel.sortIndex = options, push(timerQueue, priorityLevel), null === peek(taskQueue) && priorityLevel === peek(timerQueue) && (isHostTimeoutScheduled ? (localClearTimeout(taskTimeoutID), taskTimeoutID = -1) : isHostTimeoutScheduled = !0, requestHostTimeout(handleTimeout, options - currentTime))) : (priorityLevel.sortIndex = timeout, push(taskQueue, priorityLevel), isHostCallbackScheduled || isPerformingWork || (isHostCallbackScheduled = !0, isMessageLoopRunning || (isMessageLoopRunning = !0, schedulePerformWorkUntilDeadline())));
+		return priorityLevel;
+	};
+	exports.unstable_shouldYield = shouldYieldToHost;
+	exports.unstable_wrapCallback = function(callback) {
+		var parentPriorityLevel = currentPriorityLevel;
+		return function() {
+			var previousPriorityLevel = currentPriorityLevel;
+			currentPriorityLevel = parentPriorityLevel;
+			try {
+				return callback.apply(this, arguments);
+			} finally {
+				currentPriorityLevel = previousPriorityLevel;
+			}
+		};
+	};
+}));
+// node_modules/scheduler/index.js
+var require_scheduler = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+	module.exports = require_scheduler_production();
 }));
 // node_modules/react-dom/cjs/react-dom.production.js
 /**
@@ -45249,9 +45249,15 @@ var TOKEN_ENDPOINT_PATH = "/api/livekit-token";
 */
 function isNativeCapacitorApp() {
 	if (typeof window === "undefined") return false;
-	if (window.Capacitor?.isNativePlatform?.()) return true;
-	const protocol = window.location.protocol || "";
-	return protocol === "capacitor:" || protocol === "ionic:" || protocol === "file:";
+	try {
+		if (window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()) return true;
+	} catch {}
+	try {
+		const protocol = window.location.protocol || "";
+		return protocol === "capacitor:" || protocol === "ionic:" || protocol === "file:";
+	} catch {
+		return false;
+	}
 }
 /**
 * Normalisasi base URL backend API (hapus spasi, trailing slash, dan akhiran /api/livekit-token atau /api/token)
@@ -45388,60 +45394,93 @@ function useTacticalGpsLocation() {
 		} catch {}
 	}, []);
 	const triggerGetCurrentPosition = (0, import_react.useCallback)(() => {
-		if (typeof window === "undefined" || !("geolocation" in navigator)) {
+		try {
+			if (typeof window === "undefined" || !navigator || !("geolocation" in navigator) || !navigator.geolocation) {
+				setGpsState((prev) => ({
+					...prev,
+					available: false,
+					status: "GPS TIDAK TERSEDIA"
+				}));
+				return;
+			}
+			navigator.geolocation.getCurrentPosition((pos) => {
+				const { latitude, longitude } = pos.coords;
+				const formattedCoord = `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
+				setGpsState((prev) => ({
+					...prev,
+					available: true,
+					status: "GPS LOCKED",
+					lat: latitude,
+					lng: longitude,
+					latLngText: formattedCoord
+				}));
+				fetchNominatimLocation(latitude, longitude);
+			}, (err) => {
+				setGpsState((prev) => ({
+					...prev,
+					available: false,
+					status: err?.code === 1 ? "IZIN GPS DITOLAK" : "GPS STANDBY"
+				}));
+			}, {
+				enableHighAccuracy: true,
+				timeout: 1e4,
+				maximumAge: 15e3
+			});
+		} catch {
 			setGpsState((prev) => ({
 				...prev,
 				available: false,
-				status: "GPS TIDAK TERSEDIA"
+				status: "GPS STANDBY"
 			}));
-			return;
 		}
-		navigator.geolocation.getCurrentPosition((pos) => {
-			const { latitude, longitude } = pos.coords;
-			const formattedCoord = `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
-			setGpsState((prev) => ({
-				...prev,
-				available: true,
-				status: "GPS LOCKED",
-				lat: latitude,
-				lng: longitude,
-				latLngText: formattedCoord
-			}));
-			fetchNominatimLocation(latitude, longitude);
-		}, (err) => {
-			setGpsState((prev) => ({
-				...prev,
-				available: false,
-				status: err.code === 1 ? "IZIN GPS DITOLAK" : "GPS STANDBY"
-			}));
-		}, {
-			enableHighAccuracy: true,
-			timeout: 1e4,
-			maximumAge: 15e3
-		});
 	}, [fetchNominatimLocation]);
 	(0, import_react.useEffect)(() => {
-		triggerGetCurrentPosition();
-		if (typeof window === "undefined" || !("geolocation" in navigator)) return;
-		const watchId = navigator.geolocation.watchPosition((pos) => {
-			const { latitude, longitude } = pos.coords;
-			const formattedCoord = `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
-			setGpsState((prev) => ({
-				...prev,
-				available: true,
-				status: "GPS LOCKED",
-				lat: latitude,
-				lng: longitude,
-				latLngText: formattedCoord
-			}));
-			fetchNominatimLocation(latitude, longitude);
-		}, () => {}, {
-			enableHighAccuracy: true,
-			timeout: 15e3,
-			maximumAge: 1e4
-		});
+		if (typeof window === "undefined") return;
+		let cancelled = false;
+		let watchId = null;
+		let startTimer = null;
+		const startGpsTracking = () => {
+			if (cancelled) return;
+			triggerGetCurrentPosition();
+			try {
+				if (!navigator || !("geolocation" in navigator) || !navigator.geolocation) return;
+				watchId = navigator.geolocation.watchPosition((pos) => {
+					if (cancelled) return;
+					const { latitude, longitude } = pos.coords;
+					const formattedCoord = `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
+					setGpsState((prev) => ({
+						...prev,
+						available: true,
+						status: "GPS LOCKED",
+						lat: latitude,
+						lng: longitude,
+						latLngText: formattedCoord
+					}));
+					fetchNominatimLocation(latitude, longitude);
+				}, () => {}, {
+					enableHighAccuracy: true,
+					timeout: 15e3,
+					maximumAge: 1e4
+				});
+			} catch {}
+		};
+		const scheduleStart = () => {
+			if (cancelled || startTimer !== null) return;
+			startTimer = window.setTimeout(startGpsTracking, 600);
+		};
+		const onDomReady = () => scheduleStart();
+		const onDeviceReady = () => scheduleStart();
+		if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", onDomReady, { once: true });
+		else scheduleStart();
+		document.addEventListener("deviceready", onDeviceReady, { once: true });
 		return () => {
-			navigator.geolocation.clearWatch(watchId);
+			cancelled = true;
+			document.removeEventListener("DOMContentLoaded", onDomReady);
+			document.removeEventListener("deviceready", onDeviceReady);
+			if (startTimer !== null) window.clearTimeout(startTimer);
+			if (watchId !== null) try {
+				navigator.geolocation?.clearWatch?.(watchId);
+			} catch {}
 		};
 	}, [triggerGetCurrentPosition, fetchNominatimLocation]);
 	return {
@@ -48501,4 +48540,108 @@ function App() {
 	});
 }
 // src/main.tsx
-(0, import_client.createRoot)(document.getElementById("root")).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(App, {}));
+var AppErrorBoundary = class extends import_react.Component {
+	constructor(props) {
+		super(props);
+		this.handleReload = () => {
+			try {
+				window.location.reload();
+			} catch {
+				this.setState({
+					hasError: false,
+					errorMessage: ""
+				});
+			}
+		};
+		this.state = {
+			hasError: false,
+			errorMessage: ""
+		};
+	}
+	static getDerivedStateFromError(error) {
+		return {
+			hasError: true,
+			errorMessage: error?.message || "Terjadi gangguan tampilan aplikasi."
+		};
+	}
+	componentDidCatch(error) {
+		try {
+			console.error("[VIDCOMM ErrorBoundary]:", error);
+		} catch {}
+	}
+	render() {
+		if (this.state.hasError) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			style: {
+				minHeight: "100dvh",
+				display: "flex",
+				alignItems: "center",
+				justifyContent: "center",
+				backgroundColor: "#0f172a",
+				color: "#e0f2fe",
+				padding: "24px",
+				fontFamily: "system-ui, -apple-system, sans-serif"
+			},
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				style: {
+					maxWidth: "380px",
+					width: "100%",
+					backgroundColor: "#1e293b",
+					border: "1px solid rgba(56, 189, 248, 0.45)",
+					borderRadius: "16px",
+					padding: "24px",
+					textAlign: "center"
+				},
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+						style: {
+							margin: "0 0 8px",
+							color: "#7dd3fc",
+							fontSize: "16px",
+							letterSpacing: "0.06em",
+							fontWeight: 700
+						},
+						children: "TACTICAL VIDCOMM DISKOMLEKAU"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						style: {
+							margin: "0 0 16px",
+							color: "#cbd5e1",
+							fontSize: "13px",
+							lineHeight: 1.5
+						},
+						children: "Aplikasi mengalami kendala sementara namun tetap aman dibuka kembali."
+					}),
+					this.state.errorMessage && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						style: {
+							margin: "0 0 16px",
+							color: "#fca5a5",
+							fontSize: "11px",
+							fontFamily: "monospace",
+							wordBreak: "break-word"
+						},
+						children: this.state.errorMessage
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: this.handleReload,
+						style: {
+							width: "100%",
+							backgroundColor: "#38bdf8",
+							color: "#0f172a",
+							border: "none",
+							borderRadius: "10px",
+							padding: "12px 18px",
+							fontSize: "13px",
+							fontWeight: 700,
+							cursor: "pointer"
+						},
+						children: "MUAT ULANG APLIKASI"
+					})
+				]
+			})
+		});
+		return this.props.children;
+	}
+};
+var rootEl = document.getElementById("root");
+if (rootEl) (0, import_client.createRoot)(rootEl).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AppErrorBoundary, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(App, {}) }));

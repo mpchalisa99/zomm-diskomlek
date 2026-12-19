@@ -160,9 +160,19 @@ const TOKEN_ENDPOINT_PATH = '/api/livekit-token';
  */
 function isNativeCapacitorApp() {
   if (typeof window === 'undefined') return false;
-  if (window.Capacitor?.isNativePlatform?.()) return true;
-  const protocol = window.location.protocol || '';
-  return protocol === 'capacitor:' || protocol === 'ionic:' || protocol === 'file:';
+  try {
+    if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) {
+      return true;
+    }
+  } catch {
+    // Abaikan jika bridge Capacitor belum siap atau melempar error
+  }
+  try {
+    const protocol = window.location.protocol || '';
+    return protocol === 'capacitor:' || protocol === 'ionic:' || protocol === 'file:';
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -363,77 +373,125 @@ function useTacticalGpsLocation() {
   }, []);
 
   const triggerGetCurrentPosition = useCallback(() => {
-    if (typeof window === 'undefined' || !('geolocation' in navigator)) {
-      setGpsState((prev) => ({
-        ...prev,
-        available: false,
-        status: 'GPS TIDAK TERSEDIA',
-      }));
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const { latitude, longitude } = pos.coords;
-        const formattedCoord = `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
-
-        setGpsState((prev) => ({
-          ...prev,
-          available: true,
-          status: 'GPS LOCKED',
-          lat: latitude,
-          lng: longitude,
-          latLngText: formattedCoord,
-        }));
-
-        fetchNominatimLocation(latitude, longitude);
-      },
-      (err) => {
+    try {
+      if (typeof window === 'undefined' || !navigator || !('geolocation' in navigator) || !navigator.geolocation) {
         setGpsState((prev) => ({
           ...prev,
           available: false,
-          status: err.code === 1 ? 'IZIN GPS DITOLAK' : 'GPS STANDBY',
+          status: 'GPS TIDAK TERSEDIA',
         }));
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 15000,
+        return;
       }
-    );
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          const formattedCoord = `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
+
+          setGpsState((prev) => ({
+            ...prev,
+            available: true,
+            status: 'GPS LOCKED',
+            lat: latitude,
+            lng: longitude,
+            latLngText: formattedCoord,
+          }));
+
+          fetchNominatimLocation(latitude, longitude);
+        },
+        (err) => {
+          setGpsState((prev) => ({
+            ...prev,
+            available: false,
+            status: err?.code === 1 ? 'IZIN GPS DITOLAK' : 'GPS STANDBY',
+          }));
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 15000,
+        }
+      );
+    } catch {
+      setGpsState((prev) => ({
+        ...prev,
+        available: false,
+        status: 'GPS STANDBY',
+      }));
+    }
   }, [fetchNominatimLocation]);
 
   useEffect(() => {
-    triggerGetCurrentPosition();
+    if (typeof window === 'undefined') return;
 
-    if (typeof window === 'undefined' || !('geolocation' in navigator)) return;
+    let cancelled = false;
+    let watchId = null;
+    let startTimer = null;
 
-    const watchId = navigator.geolocation.watchPosition(
-      (pos) => {
-        const { latitude, longitude } = pos.coords;
-        const formattedCoord = `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
+    const startGpsTracking = () => {
+      if (cancelled) return;
+      triggerGetCurrentPosition();
 
-        setGpsState((prev) => ({
-          ...prev,
-          available: true,
-          status: 'GPS LOCKED',
-          lat: latitude,
-          lng: longitude,
-          latLngText: formattedCoord,
-        }));
+      try {
+        if (!navigator || !('geolocation' in navigator) || !navigator.geolocation) return;
+        watchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            if (cancelled) return;
+            const { latitude, longitude } = pos.coords;
+            const formattedCoord = `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
 
-        fetchNominatimLocation(latitude, longitude);
-      },
-      () => {},
-      {
-        enableHighAccuracy: true,
-        timeout: 15000,
-        maximumAge: 10000,
+            setGpsState((prev) => ({
+              ...prev,
+              available: true,
+              status: 'GPS LOCKED',
+              lat: latitude,
+              lng: longitude,
+              latLngText: formattedCoord,
+            }));
+
+            fetchNominatimLocation(latitude, longitude);
+          },
+          () => {},
+          {
+            enableHighAccuracy: true,
+            timeout: 15000,
+            maximumAge: 10000,
+          }
+        );
+      } catch {
+        // Biarkan aplikasi tetap terbuka jika geolocation tidak didukung / gagal di WebView
       }
-    );
+    };
+
+    const scheduleStart = () => {
+      if (cancelled || startTimer !== null) return;
+      startTimer = window.setTimeout(startGpsTracking, 600);
+    };
+
+    const onDomReady = () => scheduleStart();
+    const onDeviceReady = () => scheduleStart();
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', onDomReady, { once: true });
+    } else {
+      scheduleStart();
+    }
+    document.addEventListener('deviceready', onDeviceReady, { once: true });
 
     return () => {
-      navigator.geolocation.clearWatch(watchId);
+      cancelled = true;
+      document.removeEventListener('DOMContentLoaded', onDomReady);
+      document.removeEventListener('deviceready', onDeviceReady);
+      if (startTimer !== null) {
+        window.clearTimeout(startTimer);
+      }
+      if (watchId !== null) {
+        try {
+          navigator.geolocation?.clearWatch?.(watchId);
+        } catch {
+          // Abaikan error saat cleanup
+        }
+      }
     };
   }, [triggerGetCurrentPosition, fetchNominatimLocation]);
 
