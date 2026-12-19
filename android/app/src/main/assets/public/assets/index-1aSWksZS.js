@@ -45433,6 +45433,9 @@ function parseParticipantMetadata(participant) {
 }
 var STORAGE_KEY_WSS_URL = "vidcomm_livekit_wss_url";
 var STORAGE_KEY_API_BASE_URL = "vidcomm_api_base_url";
+var DEFAULT_LIVEKIT_WSS_URL = "wss://zoom-diskomlek-1fm77w0s.livekit.cloud";
+var DEFAULT_CAPACITOR_API_BASE_URL = "https://zomm-diskomlek-xqfj.vercel.app";
+var TOKEN_ENDPOINT_PATH = "/api/livekit-token";
 /**
 * Deteksi apakah aplikasi berjalan sebagai APK native (Capacitor Android/iOS)
 */
@@ -45443,12 +45446,12 @@ function isNativeCapacitorApp() {
 	return protocol === "capacitor:" || protocol === "ionic:" || protocol === "file:";
 }
 /**
-* Normalisasi base URL backend API (hapus spasi, trailing slash, dan akhiran /api/token)
+* Normalisasi base URL backend API (hapus spasi, trailing slash, dan akhiran /api/livekit-token atau /api/token)
 */
 function normalizeApiBaseUrl(rawUrl) {
 	const trimmed = String(rawUrl || "").trim();
 	if (!trimmed) return "";
-	return trimmed.replace(/\/api\/token\/?$/i, "").replace(/\/+$/, "");
+	return trimmed.replace(/\/api\/(?:livekit-)?token\/?$/i, "").replace(/\/+$/, "");
 }
 /**
 * Parse respons fetch() secara aman: cek Content-Type sebelum JSON.parse
@@ -45463,7 +45466,7 @@ async function readJsonSafely(response, requestUrl) {
 		ok: false,
 		isJson: false,
 		data: null,
-		errorMessage: `Server mengembalikan respons ${looksLikeHtml ? "HTML (kemungkinan 404 / SPA fallback index.html)" : contentType || "non-JSON"} (HTTP ${statusLabel}) dari URL: ${requestUrl}. Pastikan URL Server Backend API (/api/token) sudah benar atau gunakan input Token LiveKit manual di panel "Konfigurasi WSS LiveKit".`
+		errorMessage: `Server mengembalikan respons ${looksLikeHtml ? "HTML (kemungkinan 404 / SPA fallback index.html)" : contentType || "non-JSON"} (HTTP ${statusLabel}) dari URL: ${requestUrl}. Pastikan URL Server Backend API (${TOKEN_ENDPOINT_PATH}) sudah aktif atau gunakan input Token LiveKit manual di panel "Konfigurasi WSS LiveKit".`
 	};
 	if (!trimmedText) return {
 		ok: false,
@@ -47551,7 +47554,7 @@ function App() {
 			const saved = window.localStorage.getItem(STORAGE_KEY_API_BASE_URL);
 			if (saved) return saved;
 		}
-		return "";
+		return isNativeCapacitorApp() ? DEFAULT_CAPACITOR_API_BASE_URL : "";
 	});
 	const [manualToken, setManualToken] = (0, import_react.useState)("");
 	const [showAdvancedConfig, setShowAdvancedConfig] = (0, import_react.useState)(false);
@@ -47658,19 +47661,15 @@ function App() {
 			latLng: localGps?.latLngText || "",
 			location: localGps?.location || ""
 		});
-		const resolvedApiBase = normalizeApiBaseUrl(customApiBaseUrl || "");
-		if (isNativeCapacitorApp() && !resolvedApiBase) {
-			setShowAdvancedConfig(true);
-			setErrorMsg("APK Android membutuhkan URL penuh Server Backend API Token (contoh: https://server-anda.vercel.app) karena path relatif /api/token tidak tersedia di dalam APK. Isi pada panel \"Konfigurasi WSS LiveKit\" di atas, atau masukkan URL WSS + Token LiveKit manual.");
-			return false;
-		}
+		const isNativeApp = isNativeCapacitorApp();
+		const resolvedApiBase = normalizeApiBaseUrl(customApiBaseUrl || (isNativeApp ? DEFAULT_CAPACITOR_API_BASE_URL : ""));
 		if (resolvedApiBase && !/^https?:\/\//i.test(resolvedApiBase)) {
 			setShowAdvancedConfig(true);
 			setErrorMsg(`URL Backend API tidak valid: "${resolvedApiBase}". Gunakan awalan https:// atau http://.`);
 			return false;
 		}
-		const tokenEndpointUrl = resolvedApiBase ? `${resolvedApiBase}/api/token` : "/api/token";
-		const displayEndpointUrl = !resolvedApiBase && typeof window !== "undefined" ? `${window.location.origin}/api/token` : tokenEndpointUrl;
+		const tokenEndpointUrl = resolvedApiBase ? `${resolvedApiBase}${TOKEN_ENDPOINT_PATH}` : TOKEN_ENDPOINT_PATH;
+		const displayEndpointUrl = !resolvedApiBase && typeof window !== "undefined" ? `${window.location.origin}${TOKEN_ENDPOINT_PATH}` : tokenEndpointUrl;
 		setIsLoading(true);
 		try {
 			const response = await fetch(tokenEndpointUrl, {
@@ -47696,7 +47695,7 @@ function App() {
 			const data = parsed.data || {};
 			if (!response.ok) throw new Error(data.error || data.message || `Gagal mendapatkan token otentikasi (HTTP ${response.status}) dari ${displayEndpointUrl}.`);
 			if (!data.token) throw new Error(`Respons JSON dari ${displayEndpointUrl} tidak menyertakan field "token".`);
-			const resolvedWssUrl = customServerUrl.trim() || data.serverUrl || "wss://zoom-diskomlek-1fm77w0s.livekit.cloud";
+			const resolvedWssUrl = customServerUrl.trim() || data.url || data.serverUrl || "wss://zoom-diskomlek-1fm77w0s.livekit.cloud";
 			if (!resolvedWssUrl) {
 				setShowAdvancedConfig(true);
 				throw new Error("URL Server LiveKit (WSS) belum dikonfigurasi pada server maupun di panel \"Konfigurasi WSS LiveKit\".");
@@ -47966,7 +47965,7 @@ function App() {
 											type: "text",
 											value: customServerUrl,
 											onChange: (e) => setCustomServerUrl(e.target.value),
-											placeholder: "wss://proyek-anda.livekit.cloud",
+											placeholder: DEFAULT_LIVEKIT_WSS_URL,
 											className: "w-full px-3 py-2 text-xs bg-slate-950/80 border border-sky-300/40 rounded-lg text-sky-200 placeholder-slate-500 focus:outline-none focus:border-cyan-300"
 										})] }),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
@@ -47976,17 +47975,17 @@ function App() {
 											type: "url",
 											value: customApiBaseUrl,
 											onChange: (e) => setCustomApiBaseUrl(e.target.value),
-											placeholder: "https://server-vidcomm-anda.vercel.app",
+											placeholder: DEFAULT_CAPACITOR_API_BASE_URL,
 											className: "w-full px-3 py-2 text-xs bg-slate-950/80 border border-sky-300/40 rounded-lg text-sky-200 placeholder-slate-500 focus:outline-none focus:border-cyan-300"
 										})] }),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
 											className: "block text-[10px] font-bold uppercase tracking-wider text-cyan-300 mb-1",
-											children: "Token LiveKit Manual (Opsional — Langsung Konek Tanpa /api/token)"
+											children: "Token LiveKit Manual (Opsional — Langsung Konek Tanpa /api/livekit-token)"
 										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("textarea", {
 											rows: 2,
 											value: manualToken,
 											onChange: (e) => setManualToken(e.target.value),
-											placeholder: "Tempel JWT token LiveKit jika server /api/token tidak tersedia",
+											placeholder: "Tempel JWT token LiveKit jika server /api/livekit-token tidak tersedia",
 											className: "w-full px-3 py-2 text-[11px] font-mono bg-slate-950/80 border border-cyan-300/40 rounded-lg text-sky-200 placeholder-slate-500 focus:outline-none focus:border-cyan-300 resize-none"
 										})] })
 									]

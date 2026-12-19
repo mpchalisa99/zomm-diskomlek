@@ -4,6 +4,7 @@ import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import tokenHandler from './api/token.js';
+import livekitTokenHandler from './api/livekit-token.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,7 +16,10 @@ async function startServer() {
 
   app.use(express.json());
 
-  // Mount Vercel serverless handler at /api/token so it works identically in local/preview & Vercel
+  // Mount Vercel serverless handlers so they work identically in local/preview & Vercel
+  app.all('/api/livekit-token', async (req, res) => {
+    await livekitTokenHandler(req, res);
+  });
   app.all('/api/token', async (req, res) => {
     await tokenHandler(req, res);
   });
