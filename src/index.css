@@ -176,10 +176,11 @@
   gap: 6px !important;
 }
 
-/* Mode Audio-Only: Sembunyikan video kamera (tetap izinkan tampilan Share Screen bila ada) */
-.low-bandwidth-active .lk-participant-tile:not([data-lk-source="screen_share"]) video {
-  opacity: 0 !important;
-  pointer-events: none !important;
+/* Pastikan video kamera & share screen selalu tampil tajam memenuhi tile */
+.zoom-video-el {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .no-scrollbar::-webkit-scrollbar {

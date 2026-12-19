@@ -11457,7 +11457,7 @@ var u = Object.getOwnPropertyDescriptor;
 var s = Object.getOwnPropertyNames;
 var v = Object.getPrototypeOf;
 var P = Object.prototype.hasOwnProperty;
-var j$2 = (e, r) => () => (r || (e((r = { exports: {} }).exports, r), e = null), r.exports);
+var j$1 = (e, r) => () => (r || (e((r = { exports: {} }).exports, r), e = null), r.exports);
 var b = (e, r, a, p) => {
 	if (r && typeof r == "object" || typeof r == "function") for (var _ = s(r), n = 0, o = _.length, t; n < o; n++) t = _[n], !P.call(e, t) && t !== a && l(e, t, {
 		get: ((O) => r[O]).bind(null, t),
@@ -39348,64 +39348,6 @@ var JWSSignatureVerificationFailed = class extends JOSEError {
 	}
 };
 _defineProperty(JWSSignatureVerificationFailed, "code", "ERR_JWS_SIGNATURE_VERIFICATION_FAILED");
-function facingModeFromLocalTrack(localTrack) {
-	let options = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : {};
-	var _a;
-	const track = isLocalTrack(localTrack) ? localTrack.mediaStreamTrack : localTrack;
-	const trackSettings = track.getSettings();
-	let result = {
-		facingMode: (_a = options.defaultFacingMode) !== null && _a !== void 0 ? _a : "user",
-		confidence: "low"
-	};
-	if ("facingMode" in trackSettings) {
-		const rawFacingMode = trackSettings.facingMode;
-		livekitLogger.trace("rawFacingMode", { rawFacingMode });
-		if (rawFacingMode && typeof rawFacingMode === "string" && isFacingModeValue(rawFacingMode)) result = {
-			facingMode: rawFacingMode,
-			confidence: "high"
-		};
-	}
-	if (["low", "medium"].includes(result.confidence)) {
-		livekitLogger.trace("Try to get facing mode from device label: (".concat(track.label, ")"));
-		const labelAnalysisResult = facingModeFromDeviceLabel(track.label);
-		if (labelAnalysisResult !== void 0) result = labelAnalysisResult;
-	}
-	return result;
-}
-var knownDeviceLabels = /* @__PURE__ */ new Map([["obs virtual camera", {
-	facingMode: "environment",
-	confidence: "medium"
-}]]);
-var knownDeviceLabelSections = /* @__PURE__ */ new Map([["iphone", {
-	facingMode: "environment",
-	confidence: "medium"
-}], ["ipad", {
-	facingMode: "environment",
-	confidence: "medium"
-}]]);
-/**
-* Attempt to analyze the device label to determine the facing mode.
-*
-* @experimental
-*/
-function facingModeFromDeviceLabel(deviceLabel) {
-	var _a;
-	const label = deviceLabel.trim().toLowerCase();
-	if (label === "") return;
-	if (knownDeviceLabels.has(label)) return knownDeviceLabels.get(label);
-	return (_a = Array.from(knownDeviceLabelSections.entries()).find((_ref) => {
-		let section = _slicedToArray(_ref, 1)[0];
-		return label.includes(section);
-	})) === null || _a === void 0 ? void 0 : _a[1];
-}
-function isFacingModeValue(item) {
-	return item === void 0 || [
-		"user",
-		"environment",
-		"left",
-		"right"
-	].includes(item);
-}
 var E2EEManager = class E2EEManager extends eventsExports.EventEmitter {
 	get logContext() {
 		var _a, _b;
@@ -41412,7 +41354,7 @@ function H(e, t, n = !0) {
 		return () => o.unsubscribe();
 	}, [e, n]), r;
 }
-var yo = /* @__PURE__ */ j$2(((e, t) => {
+var yo = /* @__PURE__ */ j$1(((e, t) => {
 	(function(n, r) {
 		"use strict";
 		typeof t == "object" && t.exports ? t.exports = r() : n.log = r();
@@ -42630,7 +42572,7 @@ function ts(e, t) {
 function $e(e, t) {
 	return t ? ts(e, t) : ae(e);
 }
-function Gt$1() {
+function Gt() {
 	for (var e = [], t = 0; t < arguments.length; t++) e[t] = arguments[t];
 	return $e(e, un(e));
 }
@@ -42639,7 +42581,7 @@ rn(function(e) {
 		n === void 0 && (n = null), e(this), this.message = "Timeout has occurred", this.name = "TimeoutError", this.info = n;
 	};
 });
-function j$1(e, t) {
+function j(e, t) {
 	return Q(function(n, r) {
 		var i = 0;
 		n.subscribe(ne(r, function(o) {
@@ -42681,9 +42623,9 @@ function us(e, t, n, r, i, o, s, a) {
 		a?.();
 	};
 }
-function Ve$1(e, t, n) {
-	return n === void 0 && (n = 1 / 0), W$1(t) ? Ve$1(function(r, i) {
-		return j$1(function(o, s) {
+function Ve(e, t, n) {
+	return n === void 0 && (n = 1 / 0), W$1(t) ? Ve(function(r, i) {
+		return j(function(o, s) {
 			return t(r, o, i, s);
 		})(ae(e(r, i)));
 	}, n) : (typeof t == "number" && (n = t), Q(function(r, i) {
@@ -42691,7 +42633,7 @@ function Ve$1(e, t, n) {
 	}));
 }
 function ls(e) {
-	return e === void 0 && (e = 1 / 0), Ve$1(Mt, e);
+	return e === void 0 && (e = 1 / 0), Ve(Mt, e);
 }
 function fs() {
 	return ls(1);
@@ -42720,7 +42662,7 @@ function bs(e, t, n, r, i) {
 	};
 }
 function ys(e, t) {
-	return W$1(t) ? Ve$1(e, t, 1) : Ve$1(e, 1);
+	return W$1(t) ? Ve(e, t, 1) : Ve(e, 1);
 }
 function Es(e) {
 	return Q(function(t, n) {
@@ -42807,9 +42749,6 @@ function K(e) {
 	if (te(e)) return `${e.participant.identity}_${e.publication.source}_${e.publication.trackSid}`;
 	throw new Error(`Can't generate a id for the given track reference: ${e}`);
 }
-function Ds(e, t) {
-	return typeof t > "u" ? !1 : te(e) ? t.some((n) => n.participant.identity === e.participant.identity && te(n) && n.publication.trackSid === e.publication.trackSid) : Ze(e) ? t.some((n) => n.participant.identity === e.participant.identity && Ze(n) && n.source === e.source) : !1;
-}
 var xr = [
 	...[
 		RoomEvent.ConnectionStateChanged,
@@ -42865,8 +42804,8 @@ function Or(e) {
 function re(e) {
 	return `lk-${e}`;
 }
-function oa$1(e) {
-	const t = Qt(e), n = fn(e.participant).pipe(j$1(() => Qt(e)), Y(t));
+function oa(e) {
+	const t = Qt(e), n = fn(e.participant).pipe(j(() => Qt(e)), Y(t));
 	return {
 		className: re(e.source === Track.Source.Camera || e.source === Track.Source.ScreenShare ? "participant-media-video" : "participant-media-audio"),
 		trackObserver: n
@@ -42906,14 +42845,11 @@ function Be(e, t) {
 		};
 	});
 }
-function sa$1(e) {
-	return Be(e, RoomEvent.ConnectionStateChanged).pipe(j$1(([t]) => t), Y(e.state));
+function sa(e) {
+	return Be(e, RoomEvent.ConnectionStateChanged).pipe(j(([t]) => t), Y(e.state));
 }
-function ua$1(e) {
+function ua(e) {
 	return Be(e, RoomEvent.DataReceived);
-}
-function da$1(e, t) {
-	return Be(e, RoomEvent.ParticipantEncryptionStatusChanged).pipe(At(([, n]) => t?.identity === n?.identity || !n && t?.identity === e.localParticipant.identity), j$1(([n]) => n), Y(t?.isLocal ? t.isE2EEEnabled : !!t?.isEncrypted));
 }
 function ze$1(e, ...t) {
 	return new B((n) => {
@@ -42930,7 +42866,7 @@ function ze$1(e, ...t) {
 	}).pipe(Y(e));
 }
 function fn(e) {
-	return ze$1(e, ParticipantEvent.TrackMuted, ParticipantEvent.TrackUnmuted, ParticipantEvent.ParticipantPermissionsChanged, ParticipantEvent.TrackPublished, ParticipantEvent.TrackUnpublished, ParticipantEvent.LocalTrackPublished, ParticipantEvent.LocalTrackUnpublished, ParticipantEvent.MediaDevicesError, ParticipantEvent.TrackSubscriptionStatusChanged).pipe(j$1((t) => {
+	return ze$1(e, ParticipantEvent.TrackMuted, ParticipantEvent.TrackUnmuted, ParticipantEvent.ParticipantPermissionsChanged, ParticipantEvent.TrackPublished, ParticipantEvent.TrackUnpublished, ParticipantEvent.LocalTrackPublished, ParticipantEvent.LocalTrackUnpublished, ParticipantEvent.MediaDevicesError, ParticipantEvent.TrackSubscriptionStatusChanged).pipe(j((t) => {
 		const { isMicrophoneEnabled: n, isCameraEnabled: r, isScreenShareEnabled: i } = t, o = t.getTrackPublication(Track.Source.Microphone);
 		return {
 			isCameraEnabled: r,
@@ -42943,7 +42879,7 @@ function fn(e) {
 	}));
 }
 function Fr(e) {
-	if (e) return ze$1(e, ParticipantEvent.ParticipantMetadataChanged, ParticipantEvent.ParticipantNameChanged).pipe(j$1(({ name: t, identity: n, metadata: r }) => ({
+	if (e) return ze$1(e, ParticipantEvent.ParticipantMetadataChanged, ParticipantEvent.ParticipantNameChanged).pipe(j(({ name: t, identity: n, metadata: r }) => ({
 		name: t,
 		identity: n,
 		metadata: r
@@ -42953,8 +42889,8 @@ function Fr(e) {
 		metadata: e.metadata
 	}));
 }
-function ha$1(e) {
-	return Lt(e, ParticipantEvent.ConnectionQualityChanged).pipe(j$1(([t]) => t), Y(e.connectionQuality));
+function ha(e) {
+	return Lt(e, ParticipantEvent.ConnectionQualityChanged).pipe(j(([t]) => t), Y(e.connectionQuality));
 }
 function Lt(e, t) {
 	return new B((n) => {
@@ -42965,16 +42901,6 @@ function Lt(e, t) {
 			e.off(t, r);
 		};
 	});
-}
-function Ur(e) {
-	var t, n, r, i;
-	return ze$1(e.participant, ParticipantEvent.TrackMuted, ParticipantEvent.TrackUnmuted, ParticipantEvent.TrackSubscribed, ParticipantEvent.TrackUnsubscribed, ParticipantEvent.LocalTrackPublished, ParticipantEvent.LocalTrackUnpublished).pipe(j$1((o) => {
-		var s, a;
-		return (a = ((s = e.publication) != null ? s : o.getTrackPublication(e.source))?.isMuted) != null ? a : !0;
-	}), Y((i = (r = (t = e.publication) == null ? void 0 : t.isMuted) != null ? r : (n = e.participant.getTrackPublication(e.source)) == null ? void 0 : n.isMuted) != null ? i : !0));
-}
-function va$1(e) {
-	return Lt(e, ParticipantEvent.IsSpeakingChanged).pipe(j$1(([t]) => t));
 }
 function ma(e, t = {}) {
 	var n;
@@ -42987,88 +42913,17 @@ function ma(e, t = {}) {
 	]))).subscribe((a) => r?.next(Array.from(a.remoteParticipants.values())));
 	return e.remoteParticipants.size > 0 && r?.next(Array.from(e.remoteParticipants.values())), i;
 }
-function ya(e, t, n, r, i) {
-	const { localParticipant: o } = t, s = (l, d) => {
-		let p = !1;
-		switch (l) {
-			case Track.Source.Camera:
-				p = d.isCameraEnabled;
-				break;
-			case Track.Source.Microphone:
-				p = d.isMicrophoneEnabled;
-				break;
-			case Track.Source.ScreenShare: p = d.isScreenShareEnabled;
-		}
-		return p;
-	}, a = fn(o).pipe(j$1((l) => s(e, l.participant)), Y(s(e, o))), c = new be$1(), u = (l, d) => ee(null, null, function* () {
-		try {
-			switch (d ?? (d = n), c.next(!0), e) {
-				case Track.Source.Camera: return yield o.setCameraEnabled(l ?? !o.isCameraEnabled, d, r), o.isCameraEnabled;
-				case Track.Source.Microphone: return yield o.setMicrophoneEnabled(l ?? !o.isMicrophoneEnabled, d, r), o.isMicrophoneEnabled;
-				case Track.Source.ScreenShare: return yield o.setScreenShareEnabled(l ?? !o.isScreenShareEnabled, d, r), o.isScreenShareEnabled;
-				default: throw new TypeError("Tried to toggle unsupported source");
-			}
-		} catch (p) {
-			if (i && p instanceof Error) {
-				i?.(p);
-				return;
-			} else throw p;
-		} finally {
-			c.next(!1);
-		}
-	});
-	return {
-		className: re("button"),
-		toggle: u,
-		enabledObserver: a,
-		pendingObserver: c.asObservable()
-	};
-}
-function wa() {
-	let e = !1;
-	const t = new be$1(), n = new be$1(), r = (i) => ee(null, null, function* () {
-		n.next(!0), e = i ?? !e, t.next(e), n.next(!1);
-	});
-	return {
-		className: re("button"),
-		toggle: r,
-		enabledObserver: t.asObservable(),
-		pendingObserver: n.asObservable()
-	};
-}
 function Ca(e) {
 	return {
 		className: re("connection-quality"),
-		connectionQualityObserver: ha$1(e)
+		connectionQualityObserver: ha(e)
 	};
-}
-function Ta(e) {
-	let t = "track-muted-indicator-camera";
-	switch (e.source) {
-		case Track.Source.Camera:
-			t = "track-muted-indicator-camera";
-			break;
-		case Track.Source.Microphone: t = "track-muted-indicator-microphone";
-	}
-	return {
-		className: re(t),
-		mediaMutedObserver: Ur(e)
-	};
-}
-function Jc(e) {
-	return {
-		className: "lk-participant-name",
-		infoObserver: Fr(e)
-	};
-}
-function xa() {
-	return { className: re("participant-tile") };
 }
 var Wr = {
 	CHAT: "lk.chat",
 	TRANSCRIPTION: "lk.transcription"
 };
-var ka$1 = { CHAT: "lk-chat-topic" };
+var ka = { CHAT: "lk-chat-topic" };
 function jr(e, t) {
 	return ee(this, arguments, function* (n, r, i = {}) {
 		const { reliable: o, destinationIdentities: s, topic: a } = i;
@@ -43080,7 +42935,7 @@ function jr(e, t) {
 	});
 }
 function Vr(e, t, n) {
-	const r = Array.isArray(t) ? t : [t], i = ua$1(e).pipe(At(([, , , c]) => t === void 0 || c !== void 0 && r.includes(c)), j$1(([c, u, , l]) => {
+	const r = Array.isArray(t) ? t : [t], i = ua(e).pipe(At(([, , , c]) => t === void 0 || c !== void 0 && r.includes(c)), j(([c, u, , l]) => {
 		const d = {
 			payload: c,
 			topic: l,
@@ -43128,7 +42983,7 @@ function Oa(e, t) {
 	const c = () => {
 		var b, m, T;
 		return ((b = e.serverInfo) == null ? void 0 : b.edition) === 1 || !!((m = e.serverInfo) != null && m.version) && compareVersions((T = e.serverInfo) == null ? void 0 : T.version, "1.8.2") > 0;
-	}, u = (n = t?.channelTopic) != null ? n : Wr.CHAT, l = (r = t?.channelTopic) != null ? r : ka$1.CHAT, d = !Ge.has(e), p = (i = Ge.get(e)) != null ? i : /* @__PURE__ */ new Map(), h = !p.has(u), v = (o = p.get(u)) != null ? o : {
+	}, u = (n = t?.channelTopic) != null ? n : Wr.CHAT, l = (r = t?.channelTopic) != null ? r : ka.CHAT, d = !Ge.has(e), p = (i = Ge.get(e)) != null ? i : /* @__PURE__ */ new Map(), h = !p.has(u), v = (o = p.get(u)) != null ? o : {
 		messageSubject: new be$1(),
 		onDestroyObservable: new be$1()
 	}, { messageSubject: S, onDestroyObservable: y } = v;
@@ -43142,13 +42997,13 @@ function Oa(e, t) {
 	if (h) {
 		e.registerTextStreamHandler(u, (m, T) => ee(null, null, function* () {
 			const { id: E, timestamp: M, attributes: x, attachedStreamIds: R } = m.info, F = new Map((R ?? []).map((U) => [U, new Pa$1()]));
-			ot.set(E, F), $e(m).pipe(at((U, $) => U + $), Ve$1((U) => F.size === 0 ? Gt$1({
+			ot.set(E, F), $e(m).pipe(at((U, $) => U + $), Ve((U) => F.size === 0 ? Gt({
 				chunk: U,
 				attachedFiles: []
-			}) : $e(F.values()).pipe(ys(($) => $e($.promise)), at(($, V) => [...$, new File(V.buffer, V.fileName, { type: V.mimeType })], []), j$1(($) => ({
+			}) : $e(F.values()).pipe(ys(($) => $e($.promise)), at(($, V) => [...$, new File(V.buffer, V.fileName, { type: V.mimeType })], []), j(($) => ({
 				chunk: U,
 				attachedFiles: $
-			})))), j$1(({ chunk: U, attachedFiles: $ }) => ({
+			})))), j(({ chunk: U, attachedFiles: $ }) => ({
 				id: E,
 				timestamp: M,
 				message: U,
@@ -43184,7 +43039,7 @@ function Oa(e, t) {
 			}));
 		}));
 		const { messageObservable: b } = Vr(e, [l]);
-		b.pipe(j$1((m) => {
+		b.pipe(j((m) => {
 			const T = w(m.payload);
 			if (!Ma(T)) return ke(ce({}, T), {
 				type: "chatMessage",
@@ -43243,9 +43098,6 @@ function Oa(e, t) {
 		})
 	};
 }
-function Da() {
-	return { className: [re("button"), re("focus-toggle-button")].join(" ") };
-}
 function Fa() {
 	return { className: "lk-room-container" };
 }
@@ -43278,7 +43130,7 @@ function Ua(e, t, n) {
 		RoomEvent.TrackUnpublished,
 		RoomEvent.TrackSubscriptionStatusChanged,
 		...o
-	])).values())).pipe(j$1((a) => {
+	])).values())).pipe(j((a) => {
 		const c = Un(a, t, s);
 		return _.debug(`TrackReference[] was updated. (length ${c.trackReferences.length})`, c), c;
 	}), Y(Un(e, t, s)));
@@ -43321,10 +43173,7 @@ function Ba(e) {
 	};
 }
 var { load: qa, save: Ga } = Ba("lk-user-choices");
-var qr = import_react.createContext(void 0);
-function Jr() {
-	return import_react.useContext(qr);
-}
+import_react.createContext(void 0);
 var Kr = import_react.createContext(void 0);
 function Yr() {
 	return import_react.useContext(Kr);
@@ -43359,14 +43208,6 @@ function se(e) {
 }
 import_react.createContext(void 0);
 var ti = import_react.createContext(void 0);
-function tu(e) {
-	const t = import_react.useContext(ti);
-	if (e === !0) {
-		if (t) return t;
-		throw Error("tried to access feature context, but none is present");
-	}
-	return t;
-}
 function ni(e) {
 	var t, n, r = "";
 	if (typeof e == "string" || typeof e == "number") r += e;
@@ -43409,52 +43250,7 @@ function iu(e = {}) {
 }
 function tt(e) {
 	const t = se(e);
-	return H(import_react.useMemo(() => sa$1(t), [t]), t.state);
-}
-function ec(e) {
-	if (e.publication instanceof LocalTrackPublication) {
-		const t = e.publication.track;
-		if (t) {
-			const { facingMode: n } = facingModeFromLocalTrack(t);
-			return n;
-		}
-	}
-	return "undefined";
-}
-function au({ trackRef: e, props: t }) {
-	const n = dn(e), r = Jr(), { className: i } = import_react.useMemo(() => Da(), []), o = import_react.useMemo(() => Ds(n, r?.pin.state), [n, r?.pin.state]);
-	return {
-		mergedProps: import_react.useMemo(() => de(t, {
-			className: i,
-			onClick: (s) => {
-				t.onClick?.(s), o ? r?.pin.dispatch?.({ msg: "clear_pin" }) : r?.pin.dispatch?.({
-					msg: "set_pin",
-					trackReference: n
-				});
-			}
-		}), [
-			t,
-			i,
-			n,
-			o,
-			r?.pin
-		]),
-		inFocus: o
-	};
-}
-function jn(e, t = {}) {
-	const n = _e(typeof e == "string" ? t.participant : e.participant), r = typeof e == "string" ? {
-		participant: n,
-		source: e
-	} : e, [i, o] = import_react.useState(!!(r.publication?.isMuted || n.getTrackPublication(r.source)?.isMuted));
-	return import_react.useEffect(() => {
-		const s = Ur(r).subscribe(o);
-		return () => s.unsubscribe();
-	}, [K(r)]), i;
-}
-function tc(e) {
-	const t = _e(e);
-	return H(import_react.useMemo(() => va$1(t), [t]), t.isSpeaking);
+	return H(import_react.useMemo(() => sa(t), [t]), t.state);
 }
 function nc(e) {
 	return e !== void 0;
@@ -43593,42 +43389,6 @@ function ac(e = {}) {
 		metadata: i
 	};
 }
-function gu({ trackRef: e, onParticipantClick: t, disableSpeakingIndicator: n, htmlProps: r }) {
-	const i = dn(e), o = import_react.useMemo(() => {
-		const { className: p } = xa();
-		return de(r, {
-			className: p,
-			onClick: (h) => {
-				if (r.onClick?.(h), typeof t == "function") {
-					const v = i.publication ?? i.participant.getTrackPublication(i.source);
-					t({
-						participant: i.participant,
-						track: v
-					});
-				}
-			}
-		});
-	}, [
-		r,
-		t,
-		i.publication,
-		i.source,
-		i.participant
-	]), s = i.participant.getTrackPublication(Track.Source.Microphone), a = import_react.useMemo(() => ({
-		participant: i.participant,
-		source: Track.Source.Microphone,
-		publication: s
-	}), [s, i.participant]), c = jn(i), u = jn(a), l = tc(i.participant), d = ec(i);
-	return { elementProps: {
-		"data-lk-audio-muted": u,
-		"data-lk-video-muted": c,
-		"data-lk-speaking": n === !0 ? !1 : l,
-		"data-lk-local-participant": i.participant.isLocal,
-		"data-lk-source": i.source,
-		"data-lk-facing-mode": d,
-		...o
-	} };
-}
 function hn(e = {}) {
 	const t = se(e.room), [n, r] = import_react.useState([]);
 	return import_react.useEffect(() => {
@@ -43639,43 +43399,6 @@ function hn(e = {}) {
 function cc(e = {}) {
 	const t = hn(e), { localParticipant: n } = ii(e);
 	return import_react.useMemo(() => [n, ...t], [n, t]);
-}
-function Pu(e) {
-	const t = dn(e), { className: n, mediaMutedObserver: r } = import_react.useMemo(() => Ta(t), [K(t)]);
-	return {
-		isMuted: H(r, !!(t.publication?.isMuted || t.participant.getTrackPublication(t.source)?.isMuted)),
-		className: n
-	};
-}
-function Mu({ source: e, onChange: t, initialState: n, captureOptions: r, publishOptions: i, onDeviceError: o, room: s, ...a }) {
-	const c = _t$1(), u = import_react.useMemo(() => s ?? c, [s, c]), l = u?.localParticipant?.getTrackPublication(e), d = import_react.useRef(!1), { toggle: p, className: h, pendingObserver: v, enabledObserver: S } = import_react.useMemo(() => u ? ya(e, u, r, i, o) : wa(), [
-		u,
-		e,
-		JSON.stringify(r),
-		i
-	]), y = H(v, !1), w = H(S, n ?? !!l?.isEnabled);
-	import_react.useEffect(() => {
-		t?.(w, d.current), d.current = !1;
-	}, [w, t]), import_react.useEffect(() => {
-		n !== void 0 && (_.debug("forcing initial toggle state", e, n), p(n));
-	}, []);
-	const C = import_react.useMemo(() => de(a, { className: h }), [a, h]), k = import_react.useCallback((I) => {
-		d.current = !0, p().catch(() => d.current = !1), a.onClick?.(I);
-	}, [a, p]);
-	return {
-		toggle: p,
-		enabled: w,
-		pending: y,
-		track: l,
-		buttonProps: {
-			...C,
-			"aria-pressed": w,
-			"data-lk-source": e,
-			"data-lk-enabled": w,
-			disabled: y,
-			onClick: k
-		}
-	};
 }
 function Au(e = [
 	Track.Source.Camera,
@@ -43755,13 +43478,9 @@ function pc(e) {
 		isSending: u
 	};
 }
-function Ru(e, t = {}) {
-	const n = _e(e), r = se(t.room);
-	return H(import_react.useMemo(() => da$1(r, n), [r, n]), n.isLocal ? n.isE2EEEnabled : !!n?.isEncrypted);
-}
 ue.AgentState;
 ue.Expression;
-(/* @__PURE__ */ j$2(((e, t) => {
+(/* @__PURE__ */ j$1(((e, t) => {
 	var n = typeof Reflect == "object" ? Reflect : null, r = n && typeof n.apply == "function" ? n.apply : function(b, m, T) {
 		return Function.prototype.apply.call(b, m, T);
 	}, i;
@@ -43947,62 +43666,6 @@ var Ku = /* @__PURE__ */ import_react.forwardRef(function(t, n) {
 	}, r && /* @__PURE__ */ import_react.createElement(pn.Provider, { value: r }, /* @__PURE__ */ import_react.createElement(ti.Provider, { value: t.featureFlags }, t.children)));
 });
 // node_modules/@livekit/components-react/dist/prefabs-D-32_2X1.mjs
-var Gt = (t) => /* @__PURE__ */ import_react.createElement("svg", {
-	xmlns: "http://www.w3.org/2000/svg",
-	width: 16,
-	height: 16,
-	fill: "currentColor",
-	...t
-}, /* @__PURE__ */ import_react.createElement("path", { d: "M1.354.646a.5.5 0 1 0-.708.708l14 14a.5.5 0 0 0 .708-.708L11 10.293V4.5A1.5 1.5 0 0 0 9.5 3H3.707zM0 4.5a1.5 1.5 0 0 1 .943-1.393l9.532 9.533c-.262.224-.603.36-.975.36h-8A1.5 1.5 0 0 1 0 11.5z" }), /* @__PURE__ */ import_react.createElement("path", { d: "m15.2 3.6-2.8 2.1a1 1 0 0 0-.4.8v3a1 1 0 0 0 .4.8l2.8 2.1a.5.5 0 0 0 .8-.4V4a.5.5 0 0 0-.8-.4" }));
-var Kt = (t) => /* @__PURE__ */ import_react.createElement("svg", {
-	xmlns: "http://www.w3.org/2000/svg",
-	width: 16,
-	height: 16,
-	fill: "currentColor",
-	...t
-}, /* @__PURE__ */ import_react.createElement("path", { d: "M0 4.5A1.5 1.5 0 0 1 1.5 3h8A1.5 1.5 0 0 1 11 4.5v7A1.5 1.5 0 0 1 9.5 13h-8A1.5 1.5 0 0 1 0 11.5zM15.2 3.6l-2.8 2.1a1 1 0 0 0-.4.8v3a1 1 0 0 0 .4.8l2.8 2.1a.5.5 0 0 0 .8-.4V4a.5.5 0 0 0-.8-.4" }));
-var Xt = (t) => /* @__PURE__ */ import_react.createElement("svg", {
-	xmlns: "http://www.w3.org/2000/svg",
-	width: 16,
-	height: 16,
-	fill: "none",
-	...t
-}, /* @__PURE__ */ import_react.createElement("g", {
-	stroke: "currentColor",
-	strokeLinecap: "round",
-	strokeLinejoin: "round",
-	strokeWidth: 1.5
-}, /* @__PURE__ */ import_react.createElement("path", { d: "M10 1.75h4.25m0 0V6m0-4.25L9 7M6 14.25H1.75m0 0V10m0 4.25L7 9" })));
-var ta = (t) => /* @__PURE__ */ import_react.createElement("svg", {
-	xmlns: "http://www.w3.org/2000/svg",
-	width: 16,
-	height: 16,
-	fill: "none",
-	...t
-}, /* @__PURE__ */ import_react.createElement("path", {
-	fill: "currentcolor",
-	fillRule: "evenodd",
-	d: "M4 6.104V4a4 4 0 1 1 8 0v2.104c1.154.326 2 1.387 2 2.646v4.5A2.75 2.75 0 0 1 11.25 16h-6.5A2.75 2.75 0 0 1 2 13.25v-4.5c0-1.259.846-2.32 2-2.646M5.5 4a2.5 2.5 0 0 1 5 0v2h-5z",
-	clipRule: "evenodd"
-}));
-var aa = (t) => /* @__PURE__ */ import_react.createElement("svg", {
-	xmlns: "http://www.w3.org/2000/svg",
-	width: 16,
-	height: 16,
-	fill: "currentColor",
-	...t
-}, /* @__PURE__ */ import_react.createElement("path", { d: "M12.227 11.52a5.48 5.48 0 0 0 1.246-2.97.5.5 0 0 0-.995-.1 4.5 4.5 0 0 1-.962 2.359l-1.07-1.07C10.794 9.247 11 8.647 11 8V3a3 3 0 0 0-6 0v1.293L1.354.646a.5.5 0 1 0-.708.708l14 14a.5.5 0 0 0 .708-.708zM8 12.5c.683 0 1.33-.152 1.911-.425l.743.743c-.649.359-1.378.59-2.154.66V15h2a.5.5 0 0 1 0 1h-5a.5.5 0 0 1 0-1h2v-1.522a5.5 5.5 0 0 1-4.973-4.929.5.5 0 0 1 .995-.098A4.5 4.5 0 0 0 8 12.5" }), /* @__PURE__ */ import_react.createElement("path", { d: "M8.743 10.907 5 7.164V8a3 3 0 0 0 3.743 2.907" }));
-var na = (t) => /* @__PURE__ */ import_react.createElement("svg", {
-	xmlns: "http://www.w3.org/2000/svg",
-	width: 16,
-	height: 16,
-	fill: "currentColor",
-	...t
-}, /* @__PURE__ */ import_react.createElement("path", {
-	fillRule: "evenodd",
-	d: "M2.975 8.002a.5.5 0 0 1 .547.449 4.5 4.5 0 0 0 8.956 0 .5.5 0 1 1 .995.098A5.5 5.5 0 0 1 8.5 13.478V15h2a.5.5 0 0 1 0 1h-5a.5.5 0 0 1 0-1h2v-1.522a5.5 5.5 0 0 1-4.973-4.929.5.5 0 0 1 .448-.547",
-	clipRule: "evenodd"
-}), /* @__PURE__ */ import_react.createElement("path", { d: "M5 3a3 3 0 1 1 6 0v5a3 3 0 0 1-6 0z" }));
 var ra = (t) => /* @__PURE__ */ import_react.createElement("svg", {
 	xmlns: "http://www.w3.org/2000/svg",
 	width: 16,
@@ -44031,64 +43694,6 @@ var ia = (t) => /* @__PURE__ */ import_react.createElement("svg", {
 	fill: "currentColor",
 	...t
 }, /* @__PURE__ */ import_react.createElement("g", { opacity: .25 }, /* @__PURE__ */ import_react.createElement("path", { d: "M0 11.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 .5.5v4a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5zm6-5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 .5.5v9a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5zm6-6a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 .5.5v15a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5z" }), /* @__PURE__ */ import_react.createElement("path", { d: "M0 11.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 .5.5v4a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5zm6-5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 .5.5v9a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5zm6-6a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 .5.5v15a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5z" })));
-var Ae = (t) => /* @__PURE__ */ import_react.createElement("svg", {
-	xmlns: "http://www.w3.org/2000/svg",
-	width: 20,
-	height: 16,
-	fill: "none",
-	...t
-}, /* @__PURE__ */ import_react.createElement("path", {
-	fill: "currentColor",
-	fillRule: "evenodd",
-	d: "M0 2.75A2.75 2.75 0 0 1 2.75 0h14.5A2.75 2.75 0 0 1 20 2.75v10.5A2.75 2.75 0 0 1 17.25 16H2.75A2.75 2.75 0 0 1 0 13.25zM2.75 1.5c-.69 0-1.25.56-1.25 1.25v10.5c0 .69.56 1.25 1.25 1.25h14.5c.69 0 1.25-.56 1.25-1.25V2.75c0-.69-.56-1.25-1.25-1.25z",
-	clipRule: "evenodd"
-}), /* @__PURE__ */ import_react.createElement("path", {
-	fill: "currentColor",
-	fillRule: "evenodd",
-	d: "M9.47 4.22a.75.75 0 0 1 1.06 0l2.25 2.25a.75.75 0 0 1-1.06 1.06l-.97-.97v4.69a.75.75 0 0 1-1.5 0V6.56l-.97.97a.75.75 0 0 1-1.06-1.06z",
-	clipRule: "evenodd"
-}));
-var sa = (t) => /* @__PURE__ */ import_react.createElement("svg", {
-	xmlns: "http://www.w3.org/2000/svg",
-	width: 20,
-	height: 16,
-	fill: "none",
-	...t
-}, /* @__PURE__ */ import_react.createElement("g", { fill: "currentColor" }, /* @__PURE__ */ import_react.createElement("path", { d: "M7.28 4.22a.75.75 0 0 0-1.06 1.06L8.94 8l-2.72 2.72a.75.75 0 1 0 1.06 1.06L10 9.06l2.72 2.72a.75.75 0 1 0 1.06-1.06L11.06 8l2.72-2.72a.75.75 0 0 0-1.06-1.06L10 6.94z" }), /* @__PURE__ */ import_react.createElement("path", {
-	fillRule: "evenodd",
-	d: "M2.75 0A2.75 2.75 0 0 0 0 2.75v10.5A2.75 2.75 0 0 0 2.75 16h14.5A2.75 2.75 0 0 0 20 13.25V2.75A2.75 2.75 0 0 0 17.25 0zM1.5 2.75c0-.69.56-1.25 1.25-1.25h14.5c.69 0 1.25.56 1.25 1.25v10.5c0 .69-.56 1.25-1.25 1.25H2.75c-.69 0-1.25-.56-1.25-1.25z",
-	clipRule: "evenodd"
-})));
-var oa = (t) => /* @__PURE__ */ import_react.createElement("svg", {
-	xmlns: "http://www.w3.org/2000/svg",
-	width: 16,
-	height: 16,
-	fill: "none",
-	...t
-}, /* @__PURE__ */ import_react.createElement("g", {
-	stroke: "currentColor",
-	strokeLinecap: "round",
-	strokeLinejoin: "round",
-	strokeWidth: 1.5
-}, /* @__PURE__ */ import_react.createElement("path", { d: "M13.25 7H9m0 0V2.75M9 7l5.25-5.25M2.75 9H7m0 0v4.25M7 9l-5.25 5.25" })));
-var ua = /* @__PURE__ */ import_react.forwardRef(function({ trackRef: a, ...n }, c) {
-	const r = Yr(), { mergedProps: i, inFocus: o } = au({
-		trackRef: a ?? r,
-		props: n
-	});
-	return /* @__PURE__ */ import_react.createElement(qr.Consumer, null, (l) => l !== void 0 && /* @__PURE__ */ import_react.createElement("button", {
-		ref: c,
-		...i
-	}, n.children ? n.children : o ? /* @__PURE__ */ import_react.createElement(oa, null) : /* @__PURE__ */ import_react.createElement(Xt, null)));
-});
-function xe(t, a) {
-	switch (t) {
-		case Track.Source.Microphone: return a ? /* @__PURE__ */ import_react.createElement(na, null) : /* @__PURE__ */ import_react.createElement(aa, null);
-		case Track.Source.Camera: return a ? /* @__PURE__ */ import_react.createElement(Kt, null) : /* @__PURE__ */ import_react.createElement(Gt, null);
-		case Track.Source.ScreenShare: return a ? /* @__PURE__ */ import_react.createElement(sa, null) : /* @__PURE__ */ import_react.createElement(Ae, null);
-		default: return;
-	}
-}
 function da(t) {
 	switch (t) {
 		case ConnectionQuality.Excellent: return /* @__PURE__ */ import_react.createElement(ra, null);
@@ -44097,15 +43702,6 @@ function da(t) {
 		default: return /* @__PURE__ */ import_react.createElement(ia, null);
 	}
 }
-var j = /* @__PURE__ */ import_react.forwardRef(function({ showIcon: a, ...n }, c) {
-	const { buttonProps: r, enabled: i } = Mu(n), [o, l] = import_react.useState(!1);
-	return import_react.useEffect(() => {
-		l(!0);
-	}, []), o && /* @__PURE__ */ import_react.createElement("button", {
-		ref: c,
-		...r
-	}, (a ?? !0) && xe(n.source, i), n.children);
-});
 var Le = /* @__PURE__ */ import_react.forwardRef(function(a, n) {
 	const { className: c, quality: r } = iu(a), i = import_react.useMemo(() => ({
 		...uu(a, { className: c }),
@@ -44120,51 +43716,8 @@ var Le = /* @__PURE__ */ import_react.forwardRef(function(a, n) {
 		...i
 	}, a.children ?? da(r));
 });
-var le = /* @__PURE__ */ import_react.forwardRef(function({ participant: a, ...n }, c) {
-	const r = _e(a), { className: i, infoObserver: o } = import_react.useMemo(() => Jc(r), [r]), { identity: l, name: s } = H(o, {
-		name: r.name,
-		identity: r.identity,
-		metadata: r.metadata
-	}), d = import_react.useMemo(() => uu(n, {
-		className: i,
-		"data-lk-participant-name": s
-	}), [
-		n,
-		i,
-		s
-	]);
-	return /* @__PURE__ */ import_react.createElement("span", {
-		ref: c,
-		...d
-	}, s !== "" ? s : l, n.children);
-});
-var De = /* @__PURE__ */ import_react.forwardRef(function({ trackRef: a, show: n = "always", ...c }, r) {
-	const { className: i, isMuted: o } = Pu(a), l = n === "always" || n === "muted" && o || n === "unmuted" && !o, s = import_react.useMemo(() => uu(c, { className: i }), [i, c]);
-	return l ? /* @__PURE__ */ import_react.createElement("div", {
-		ref: r,
-		...s,
-		"data-lk-muted": o
-	}, c.children ?? xe(a.source, !o)) : null;
-});
-var Ve = (t) => /* @__PURE__ */ import_react.createElement("svg", {
-	width: 320,
-	height: 320,
-	viewBox: "0 0 320 320",
-	preserveAspectRatio: "xMidYMid meet",
-	fill: "none",
-	xmlns: "http://www.w3.org/2000/svg",
-	...t
-}, /* @__PURE__ */ import_react.createElement("path", {
-	d: "M160 180C204.182 180 240 144.183 240 100C240 55.8172 204.182 20 160 20C115.817 20 79.9997 55.8172 79.9997 100C79.9997 144.183 115.817 180 160 180Z",
-	fill: "white",
-	fillOpacity: .25
-}), /* @__PURE__ */ import_react.createElement("path", {
-	d: "M97.6542 194.614C103.267 191.818 109.841 192.481 115.519 195.141C129.025 201.466 144.1 205 159.999 205C175.899 205 190.973 201.466 204.48 195.141C210.158 192.481 216.732 191.818 222.345 194.614C262.703 214.719 291.985 253.736 298.591 300.062C300.15 310.997 291.045 320 280 320H39.9997C28.954 320 19.8495 310.997 21.4087 300.062C28.014 253.736 57.2966 214.72 97.6542 194.614Z",
-	fill: "white",
-	fillOpacity: .25
-}));
 function ze(t, a = {}) {
-	const [n, c] = import_react.useState(Qt(t)), [r, i] = import_react.useState(n?.isMuted), [o, l] = import_react.useState(n?.isSubscribed), [s, d] = import_react.useState(n?.track), [u, h] = import_react.useState("landscape"), m = import_react.useRef(), { className: g, trackObserver: f } = import_react.useMemo(() => oa$1(t), [
+	const [n, c] = import_react.useState(Qt(t)), [r, i] = import_react.useState(n?.isMuted), [o, l] = import_react.useState(n?.isSubscribed), [s, d] = import_react.useState(n?.track), [u, h] = import_react.useState("landscape"), m = import_react.useRef(), { className: g, trackObserver: f } = import_react.useMemo(() => oa(t), [
 		t.participant.sid ?? t.participant.identity,
 		t.source,
 		te(t) && t.publication.trackSid
@@ -44194,7 +43747,7 @@ function ze(t, a = {}) {
 		})
 	};
 }
-var be = /* @__PURE__ */ f((/* @__PURE__ */ j$2(((t, a) => {
+(/* @__PURE__ */ j$1(((t, a) => {
 	var n = "Expected a function", c = NaN, r = "[object Symbol]", i = /^\s+|\s+$/g, o = /^[-+]0x[0-9a-f]+$/i, l = /^0b[01]+$/i, s = /^0o[0-7]+$/i, d = parseInt, u = typeof global == "object" && global && global.Object === Object && global, h = typeof self == "object" && self && self.Object === Object && self, m = u || h || Function("return this")(), g = Object.prototype.toString, f = Math.max, E = Math.min, p = function() {
 		return m.Date.now();
 	};
@@ -44264,141 +43817,7 @@ var be = /* @__PURE__ */ f((/* @__PURE__ */ j$2(((t, a) => {
 		return b || s.test(v) ? d(v.slice(2), b ? 2 : 8) : o.test(v) ? c : +v;
 	}
 	a.exports = C;
-})))(), 1);
-function fa(t) {
-	const a = (0, import_react.useRef)(t);
-	a.current = t, (0, import_react.useEffect)(() => () => {
-		a.current();
-	}, []);
-}
-function ha(t, a = 500, n) {
-	const c = (0, import_react.useRef)();
-	fa(() => {
-		c.current && c.current.cancel();
-	});
-	const r = (0, import_react.useMemo)(() => {
-		const i = (0, be.default)(t, a, n), o = (...l) => i(...l);
-		return o.cancel = () => {
-			i.cancel();
-		}, o.isPending = () => !!c.current, o.flush = () => i.flush(), o;
-	}, [
-		t,
-		a,
-		n
-	]);
-	return (0, import_react.useEffect)(() => {
-		c.current = (0, be.default)(t, a, n);
-	}, [
-		t,
-		a,
-		n
-	]), r;
-}
-function va(t, a, n) {
-	const c = n?.equalityFn ?? ((d, u) => d === u), r = t instanceof Function ? t() : t, [i, o] = (0, import_react.useState)(r), l = (0, import_react.useRef)(r), s = ha(o, a, n);
-	return c(l.current, r) || (s(r), l.current = r), [i, s];
-}
-function ga({ threshold: t = 0, root: a = null, rootMargin: n = "0%", freezeOnceVisible: c = !1, initialIsIntersecting: r = !1, onChange: i } = {}) {
-	var o;
-	const [l, s] = (0, import_react.useState)(null), [d, u] = (0, import_react.useState)(() => ({
-		isIntersecting: r,
-		entry: void 0
-	})), h = (0, import_react.useRef)();
-	h.current = i;
-	const m = ((o = d.entry) == null ? void 0 : o.isIntersecting) && c;
-	(0, import_react.useEffect)(() => {
-		if (!l || !("IntersectionObserver" in window) || m) return;
-		let E;
-		const p = new IntersectionObserver((C) => {
-			const k = Array.isArray(p.thresholds) ? p.thresholds : [p.thresholds];
-			C.forEach((R) => {
-				const M = R.isIntersecting && k.some((D) => R.intersectionRatio >= D);
-				u({
-					isIntersecting: M,
-					entry: R
-				}), h.current && h.current(M, R), M && c && E && (E(), E = void 0);
-			});
-		}, {
-			threshold: t,
-			root: a,
-			rootMargin: n
-		});
-		return p.observe(l), () => {
-			p.disconnect();
-		};
-	}, [
-		l,
-		JSON.stringify(t),
-		a,
-		n,
-		m,
-		c
-	]);
-	const g = (0, import_react.useRef)(null);
-	(0, import_react.useEffect)(() => {
-		var E;
-		!l && (E = d.entry) != null && E.target && !c && !m && g.current !== d.entry.target && (g.current = d.entry.target, u({
-			isIntersecting: r,
-			entry: void 0
-		}));
-	}, [
-		l,
-		d.entry,
-		c,
-		m,
-		r
-	]);
-	const f = [
-		s,
-		!!d.isIntersecting,
-		d.entry
-	];
-	return f.ref = f[0], f.isIntersecting = f[1], f.entry = f[2], f;
-}
-var pa = /* @__PURE__ */ import_react.forwardRef(function({ onTrackClick: a, onClick: n, onSubscriptionStatusChanged: c, trackRef: r, manageSubscription: i, ...o }, l) {
-	const s = dn(r), d = import_react.useRef(null);
-	import_react.useImperativeHandle(l, () => d.current);
-	const { ref: u, entry: h } = ga({ root: null }), [m] = va(h, 3e3), g = import_react.useRef(null), f = import_react.useRef(!1);
-	import_react.useEffect(() => {
-		f.current = !!i, g.current = s.publication instanceof RemoteTrackPublication ? s.publication : null;
-	}, [s.publication, i]), import_react.useEffect(() => {
-		i && s.publication instanceof RemoteTrackPublication && m?.isIntersecting === !1 && h?.isIntersecting === !1 && s.publication.setSubscribed(!1);
-	}, [
-		m,
-		h,
-		s,
-		i
-	]), import_react.useEffect(() => {
-		i && s.publication instanceof RemoteTrackPublication && h?.isIntersecting === !0 && s.publication.setSubscribed(!0);
-	}, [
-		h,
-		s,
-		i
-	]), import_react.useEffect(() => () => {
-		f.current && g.current?.setSubscribed(!1);
-	}, []);
-	const { elementProps: E, publication: p, isSubscribed: C } = ze(s, {
-		element: d,
-		props: o
-	});
-	import_react.useEffect(() => {
-		c?.(!!C);
-	}, [C, c]);
-	const k = (M) => {
-		n?.(M), a?.({
-			participant: s?.participant,
-			track: p
-		});
-	}, R = import_react.useCallback((M) => {
-		d.current = M, u(M);
-	}, [u]);
-	return /* @__PURE__ */ import_react.createElement("video", {
-		ref: R,
-		...E,
-		muted: !0,
-		onClick: k
-	});
-});
+})))();
 var he = /* @__PURE__ */ import_react.forwardRef(function({ trackRef: a, onSubscriptionStatusChanged: n, volume: c, ...r }, i) {
 	const o = dn(a), l = import_react.useRef(null);
 	import_react.useImperativeHandle(i, () => l.current);
@@ -44425,38 +43844,6 @@ function Ea(t) {
 	const a = !!Ot();
 	return t.participant && !a ? /* @__PURE__ */ import_react.createElement(Qr.Provider, { value: t.participant }, t.children) : /* @__PURE__ */ import_react.createElement(import_react.Fragment, null, t.children);
 }
-function ka(t) {
-	const a = !!Yr();
-	return t.trackRef && !a ? /* @__PURE__ */ import_react.createElement(Kr.Provider, { value: t.trackRef }, t.children) : /* @__PURE__ */ import_react.createElement(import_react.Fragment, null, t.children);
-}
-var ie = /* @__PURE__ */ import_react.forwardRef(function({ trackRef: a, children: n, onParticipantClick: c, disableSpeakingIndicator: r, ...i }, o) {
-	const l = dn(a), { elementProps: s } = gu({
-		htmlProps: i,
-		disableSpeakingIndicator: r,
-		onParticipantClick: c,
-		trackRef: l
-	}), d = Ru(l.participant), u = Jr(), h = tu()?.autoSubscription, m = import_react.useCallback((g) => {
-		l.source && !g && u && u.pin.dispatch && Ds(l, u.pin.state) && u.pin.dispatch({ msg: "clear_pin" });
-	}, [l, u]);
-	return /* @__PURE__ */ import_react.createElement("div", {
-		ref: o,
-		style: { position: "relative" },
-		...s
-	}, /* @__PURE__ */ import_react.createElement(ka, { trackRef: l }, /* @__PURE__ */ import_react.createElement(Ea, { participant: l.participant }, n ?? /* @__PURE__ */ import_react.createElement(import_react.Fragment, null, te(l) && (l.publication?.kind === "video" || l.source === Track.Source.Camera || l.source === Track.Source.ScreenShare) ? /* @__PURE__ */ import_react.createElement(pa, {
-		trackRef: l,
-		onSubscriptionStatusChanged: m,
-		manageSubscription: h
-	}) : te(l) && /* @__PURE__ */ import_react.createElement(he, {
-		trackRef: l,
-		onSubscriptionStatusChanged: m
-	}), /* @__PURE__ */ import_react.createElement("div", { className: "lk-participant-placeholder" }, /* @__PURE__ */ import_react.createElement(Ve, null)), /* @__PURE__ */ import_react.createElement("div", { className: "lk-participant-metadata" }, /* @__PURE__ */ import_react.createElement("div", { className: "lk-participant-metadata-item" }, l.source === Track.Source.Camera ? /* @__PURE__ */ import_react.createElement(import_react.Fragment, null, d && /* @__PURE__ */ import_react.createElement(ta, { style: { marginRight: "0.25rem" } }), /* @__PURE__ */ import_react.createElement(De, {
-		trackRef: {
-			participant: l.participant,
-			source: Track.Source.Microphone
-		},
-		show: "muted"
-	}), /* @__PURE__ */ import_react.createElement(le, null)) : /* @__PURE__ */ import_react.createElement(import_react.Fragment, null, /* @__PURE__ */ import_react.createElement(Ae, { style: { marginRight: "0.25rem" } }), /* @__PURE__ */ import_react.createElement(le, null, "'s screen"))), /* @__PURE__ */ import_react.createElement(Le, { className: "lk-participant-metadata-item" }))), /* @__PURE__ */ import_react.createElement(ua, { trackRef: l }))));
-});
 function Pa({ room: t, volume: a, muted: n }) {
 	const c = Au([
 		Track.Source.Microphone,
@@ -44628,6 +44015,23 @@ var Copy = createLucideIcon("copy", [["rect", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Disc = createLucideIcon("disc", [["circle", {
+	cx: "12",
+	cy: "12",
+	r: "10",
+	key: "1mglay"
+}], ["circle", {
+	cx: "12",
+	cy: "12",
+	r: "2",
+	key: "1c9p78"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Download = createLucideIcon("download", [
 	["path", {
 		d: "M12 15V3",
@@ -44640,6 +44044,32 @@ var Download = createLucideIcon("download", [
 	["path", {
 		d: "m7 10 5 5 5-5",
 		key: "brsn70"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Ellipsis = createLucideIcon("ellipsis", [
+	["circle", {
+		cx: "12",
+		cy: "12",
+		r: "1",
+		key: "41hilf"
+	}],
+	["circle", {
+		cx: "19",
+		cy: "12",
+		r: "1",
+		key: "1wjl8i"
+	}],
+	["circle", {
+		cx: "5",
+		cy: "12",
+		r: "1",
+		key: "1pcz8c"
 	}]
 ]);
 /**
@@ -44731,6 +44161,46 @@ var KeyRound = createLucideIcon("key-round", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var LayoutGrid = createLucideIcon("layout-grid", [
+	["rect", {
+		width: "7",
+		height: "7",
+		x: "3",
+		y: "3",
+		rx: "1",
+		key: "1g98yp"
+	}],
+	["rect", {
+		width: "7",
+		height: "7",
+		x: "14",
+		y: "3",
+		rx: "1",
+		key: "6d4xhi"
+	}],
+	["rect", {
+		width: "7",
+		height: "7",
+		x: "14",
+		y: "14",
+		rx: "1",
+		key: "nxv5o0"
+	}],
+	["rect", {
+		width: "7",
+		height: "7",
+		x: "3",
+		y: "14",
+		rx: "1",
+		key: "1bb6yr"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var LockOpen = createLucideIcon("lock-open", [["rect", {
 	width: "18",
 	height: "11",
@@ -44782,10 +44252,66 @@ var MapPin = createLucideIcon("map-pin", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Maximize2 = createLucideIcon("maximize-2", [
+	["path", {
+		d: "M15 3h6v6",
+		key: "1q9fwt"
+	}],
+	["path", {
+		d: "m21 3-7 7",
+		key: "1l2asr"
+	}],
+	["path", {
+		d: "m3 21 7-7",
+		key: "tjx5ai"
+	}],
+	["path", {
+		d: "M9 21H3v-6",
+		key: "wtvkvv"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var MessageSquare = createLucideIcon("message-square", [["path", {
 	d: "M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z",
 	key: "18887p"
 }]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var MicOff = createLucideIcon("mic-off", [
+	["path", {
+		d: "M12 19v3",
+		key: "npa21l"
+	}],
+	["path", {
+		d: "M15 9.34V5a3 3 0 0 0-5.68-1.33",
+		key: "1gzdoj"
+	}],
+	["path", {
+		d: "M16.95 16.95A7 7 0 0 1 5 12v-2",
+		key: "cqa7eg"
+	}],
+	["path", {
+		d: "M18.89 13.23A7 7 0 0 0 19 12v-2",
+		key: "16hl24"
+	}],
+	["path", {
+		d: "m2 2 20 20",
+		key: "1ooewy"
+	}],
+	["path", {
+		d: "M9 9v3a3 3 0 0 0 5.12 2.12",
+		key: "r2i35w"
+	}]
+]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -44875,6 +44401,43 @@ var PhoneOff = createLucideIcon("phone-off", [
 		key: "10hv5p"
 	}]
 ]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var PinOff = createLucideIcon("pin-off", [
+	["path", {
+		d: "M12 17v5",
+		key: "bb1du9"
+	}],
+	["path", {
+		d: "M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89",
+		key: "znwnzq"
+	}],
+	["path", {
+		d: "m2 2 20 20",
+		key: "1ooewy"
+	}],
+	["path", {
+		d: "M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11",
+		key: "c9qhm2"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Pin = createLucideIcon("pin", [["path", {
+	d: "M12 17v5",
+	key: "bb1du9"
+}], ["path", {
+	d: "M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z",
+	key: "1nkz8b"
+}]]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -45301,6 +44864,43 @@ var Users = createLucideIcon("users", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var VideoOff = createLucideIcon("video-off", [
+	["path", {
+		d: "M10.66 6H14a2 2 0 0 1 2 2v2.5l5.248-3.062A.5.5 0 0 1 22 7.87v8.196",
+		key: "w8jjjt"
+	}],
+	["path", {
+		d: "M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2",
+		key: "1xawa7"
+	}],
+	["path", {
+		d: "m2 2 20 20",
+		key: "1ooewy"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Video = createLucideIcon("video", [["path", {
+	d: "m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5",
+	key: "ftymec"
+}], ["rect", {
+	x: "2",
+	y: "6",
+	width: "14",
+	height: "12",
+	rx: "2",
+	key: "158x01"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Volume2 = createLucideIcon("volume-2", [
 	["path", {
 		d: "M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z",
@@ -45387,40 +44987,6 @@ var X = createLucideIcon("x", [["path", {
 }], ["path", {
 	d: "m6 6 12 12",
 	key: "d8bk6v"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var ZapOff = createLucideIcon("zap-off", [
-	["path", {
-		d: "M10.513 4.856 13.12 2.17a.5.5 0 0 1 .86.46l-1.377 4.317",
-		key: "193nxd"
-	}],
-	["path", {
-		d: "M15.656 10H20a1 1 0 0 1 .78 1.63l-1.72 1.773",
-		key: "27a7lr"
-	}],
-	["path", {
-		d: "M16.273 16.273 10.88 21.83a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14H4a1 1 0 0 1-.78-1.63l4.507-4.643",
-		key: "1e0qe9"
-	}],
-	["path", {
-		d: "m2 2 20 20",
-		key: "1ooewy"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Zap = createLucideIcon("zap", [["path", {
-	d: "M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z",
-	key: "1xq2db"
 }]]);
 // src/crypto.ts
 /**
@@ -46066,43 +45632,120 @@ function TniAuLogo({ className = "w-9 h-9" }) {
 * Format isi overlay: "CALLSIGN | LAT,LNG | NAMA LOKASI"
 * ============================================================================
 */
-function CustomParticipantTile({ trackRef, participant, localGps, localCallsign }) {
+function CustomParticipantTile({ trackRef, participant, localGps, localCallsign, isMainStage = false, isPinned = false, onTogglePin, mirrorLocal = true, compact = false }) {
+	const videoRef = (0, import_react.useRef)(null);
 	const targetParticipant = trackRef?.participant || participant;
 	const participantInfo = ac({ participant: targetParticipant });
 	const meta = parseParticipantMetadata(targetParticipant);
 	const isLocal = Boolean(targetParticipant?.isLocal);
 	const isScreenShare = trackRef?.source === Track.Source.ScreenShare;
+	const isSpeaking = Boolean(targetParticipant?.isSpeaking);
+	const publication = trackRef?.publication || (targetParticipant && typeof targetParticipant.getTrackPublication === "function" ? targetParticipant.getTrackPublication(isScreenShare ? Track.Source.ScreenShare : Track.Source.Camera) : void 0);
+	const videoTrack = publication?.track;
+	const isVideoTrackMuted = publication ? Boolean(publication.isMuted) : !isScreenShare && !targetParticipant?.isCameraEnabled;
+	const hasLiveVideo = Boolean(videoTrack && videoTrack.kind === Track.Kind.Video && !isVideoTrackMuted && (isLocal || publication?.isSubscribed !== false));
+	const isMicEnabled = typeof targetParticipant?.isMicrophoneEnabled === "boolean" ? targetParticipant.isMicrophoneEnabled : true;
+	(0, import_react.useEffect)(() => {
+		const el = videoRef.current;
+		if (!el || !videoTrack || typeof videoTrack.attach !== "function") return;
+		try {
+			videoTrack.attach(el);
+			el.muted = true;
+			el.playsInline = true;
+			const playPromise = el.play?.();
+			if (playPromise && typeof playPromise.catch === "function") playPromise.catch(() => {});
+		} catch (err) {
+			console.warn("Gagal attach track video LiveKit:", err);
+		}
+		return () => {
+			try {
+				videoTrack.detach(el);
+			} catch {}
+		};
+	}, [videoTrack]);
 	const rawCallsign = meta?.callsign || participantInfo?.name || targetParticipant?.name || (isLocal ? localCallsign : "") || participantInfo?.identity || targetParticipant?.identity || "PERSONEL";
 	const callsignText = String(rawCallsign).split("\n")[0].trim().toUpperCase();
+	const initials = callsignText.replace(/[^A-Z0-9\s]/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("") || "AU";
 	let latLngText = "GPS-STANDBY";
 	if (isLocal && localGps?.available && typeof localGps.lat === "number" && typeof localGps.lng === "number") latLngText = `${localGps.lat.toFixed(5)},${localGps.lng.toFixed(5)}`;
 	else if (meta && typeof meta.lat === "number" && typeof meta.lng === "number") latLngText = `${Number(meta.lat).toFixed(5)},${Number(meta.lng).toFixed(5)}`;
 	else if (meta?.latLng) latLngText = String(meta.latLng).replace(/\s+/g, "");
 	const locationText = isLocal ? localGps?.location || meta?.location || (localGps?.available ? "MENDETEKSI LOKASI..." : localGps?.status || "LOKASI-OFF") : meta?.location || meta?.region || "LOKASI-TIDAK-TERSEDIA";
-	const overlayString = `${callsignText}${isScreenShare ? " [PRESENTASI]" : ""} | ${latLngText} | ${locationText}`;
+	const overlayString = compact ? callsignText : `${callsignText}${isScreenShare ? " [PRESENTASI]" : ""} | ${latLngText} | ${locationText}`;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "tactical-tile-container relative w-full h-full min-h-[120px] overflow-hidden rounded-[10px]",
+		onClick: compact && onTogglePin ? onTogglePin : void 0,
+		className: `group relative w-full h-full overflow-hidden bg-slate-950 border transition-all ${compact ? "rounded-xl cursor-pointer" : "rounded-2xl"} ${isSpeaking ? "border-sky-400 shadow-[0_0_0_2px_rgba(56,189,248,0.85),0_0_20px_rgba(56,189,248,0.28)]" : isPinned && !compact ? "border-cyan-300/70" : "border-slate-700/80"}`,
 		children: [
-			trackRef && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ie, {
-				trackRef,
-				className: "!h-full !w-full"
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
+				ref: videoRef,
+				autoPlay: true,
+				playsInline: true,
+				muted: true,
+				className: `zoom-video-el absolute inset-0 w-full h-full ${isScreenShare ? "object-contain bg-slate-950" : "object-cover"} ${isLocal && !isScreenShare && mirrorLocal ? "-scale-x-100" : ""} ${hasLiveVideo ? "opacity-100" : "opacity-0 pointer-events-none"}`
+			}),
+			!hasLiveVideo && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-slate-900 via-blue-950/60 to-slate-950 p-3",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: `rounded-full bg-gradient-to-br from-sky-500/30 to-blue-700/50 border-2 flex items-center justify-center font-extrabold text-sky-100 shadow-lg ${isSpeaking ? "border-sky-400 ring-4 ring-sky-400/25" : "border-sky-300/40"} ${compact ? "w-10 h-10 text-xs" : isMainStage ? "w-24 h-24 sm:w-28 sm:h-28 text-2xl sm:text-3xl" : "w-14 h-14 sm:w-16 sm:h-16 text-lg"}`,
+						children: initials
+					}),
+					!compact && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+						className: "mt-2.5 text-[11px] sm:text-xs font-bold text-sky-200 tracking-wider uppercase truncate max-w-[85%]",
+						children: [
+							callsignText,
+							" ",
+							isLocal ? "(ANDA)" : ""
+						]
+					}),
+					!compact && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: "mt-1 inline-flex items-center gap-1 text-[10px] text-slate-400 font-mono",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(VideoOff, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "KAMERA MATI" })]
+					})
+				]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "pointer-events-none absolute top-1.5 left-1.5 z-40 flex items-center gap-1",
-				children: [isScreenShare && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-					className: "px-1.5 py-0.5 rounded bg-cyan-400/90 text-slate-950 font-mono font-bold text-[8px] md:text-[10px] uppercase flex items-center gap-1 shadow",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MonitorUp, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "SHARE SCREEN" })]
-				}), targetParticipant?.isSpeaking && !isScreenShare && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-					className: "px-1.5 py-0.5 rounded bg-sky-400/90 text-slate-950 font-mono font-bold text-[8px] md:text-[10px] uppercase flex items-center gap-1 shadow",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ACTIVE SPEAKER" })]
+				className: "pointer-events-none absolute top-2 left-2 z-20 flex flex-wrap items-center gap-1",
+				children: [
+					isScreenShare && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: "px-1.5 py-0.5 rounded-md bg-cyan-400/90 text-slate-950 font-mono font-bold text-[9px] uppercase flex items-center gap-1 shadow",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MonitorUp, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: compact ? "SCREEN" : "SHARE SCREEN" })]
+					}),
+					isSpeaking && !isScreenShare && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: "px-1.5 py-0.5 rounded-md bg-sky-400/90 text-slate-950 font-mono font-bold text-[9px] uppercase flex items-center gap-1 shadow",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: compact ? "LIVE" : "SPEAKING" })]
+					}),
+					isPinned && !compact && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: "px-1.5 py-0.5 rounded-md bg-slate-950/75 border border-cyan-300/60 text-cyan-200 font-mono font-bold text-[9px] uppercase flex items-center gap-1",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pin, { className: "w-2.5 h-2.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "PIN" })]
+					})
+				]
+			}),
+			onTogglePin && !compact && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+				type: "button",
+				onClick: (e) => {
+					e.stopPropagation();
+					onTogglePin();
+				},
+				className: "absolute top-2 right-2 z-20 min-h-[30px] min-w-[30px] px-2 py-1 rounded-lg bg-slate-950/65 hover:bg-slate-900/90 border border-sky-300/30 text-sky-100 text-[10px] font-bold flex items-center gap-1 backdrop-blur-sm cursor-pointer transition-opacity sm:opacity-80 sm:group-hover:opacity-100",
+				title: isPinned ? "Lepas Pin Video" : "Pin Video ke Layar Utama",
+				children: [isPinned ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PinOff, { className: "w-3 h-3 text-cyan-300" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pin, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "hidden sm:inline",
+					children: isPinned ? "UNPIN" : "PIN"
 				})]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "absolute bottom-1 left-1 right-1 z-50 bg-black/50 backdrop-blur-sm text-white text-[9px] md:text-[11px] p-1 font-mono rounded pointer-events-none flex items-center justify-between gap-1.5",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-					className: "truncate font-semibold tracking-tight",
-					children: overlayString
-				}), targetParticipant && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ea, {
+				className: `absolute z-20 bg-slate-950/65 backdrop-blur-sm text-white font-mono rounded-lg pointer-events-none flex items-center justify-between gap-1.5 border border-white/10 ${compact ? "bottom-1 left-1 right-1 px-1.5 py-0.5 text-[9px]" : "bottom-2 left-2 right-2 px-2 py-1 text-[9px] sm:text-[11px]"}`,
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center gap-1.5 min-w-0",
+					children: [!isMicEnabled && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "inline-flex items-center justify-center p-0.5 rounded bg-red-600/90 text-white shrink-0",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MicOff, { className: compact ? "w-2.5 h-2.5" : "w-3 h-3" })
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "truncate font-semibold tracking-tight",
+						children: overlayString
+					})]
+				}), !compact && targetParticipant && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ea, {
 					participant: targetParticipant,
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Le, { className: "!p-0 !bg-transparent shrink-0" })
 				})]
@@ -46115,7 +45758,7 @@ function CustomParticipantTile({ trackRef, participant, localGps, localCallsign 
 * HEADER HUD ATAS SAAT IN_CALL
 * ============================================================================
 */
-function LiveKitHeaderHUD({ roomName, participantName, lowBandwidthMode, localGps, onOpenQrModal, onShareVtcLink, shareLinkStatus, recordingState, voiceState, encryptionActive, onOpenEncryptionModal }) {
+function LiveKitHeaderHUD({ roomName, participantName, localGps, onOpenQrModal, onShareVtcLink, shareLinkStatus, recordingState, voiceState, encryptionActive, onOpenEncryptionModal }) {
 	const connectionState = tt();
 	const participants = cc();
 	const { localParticipant, isScreenShareEnabled } = ii();
@@ -46168,10 +45811,6 @@ function LiveKitHeaderHUD({ roomName, participantName, lowBandwidthMode, localGp
 						isScreenShareEnabled && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 							className: "px-2 py-0.5 rounded bg-cyan-400/20 border border-cyan-300/60 text-[10px] font-bold text-cyan-300 tracking-wider uppercase shrink-0",
 							children: "PRESENTING"
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: `px-2 py-0.5 rounded border text-[10px] font-bold tracking-wider uppercase shrink-0 ${lowBandwidthMode ? "bg-amber-950/90 border-amber-400/60 text-amber-300" : "bg-blue-950/90 border-sky-300/45 text-sky-200"}`,
-							children: lowBandwidthMode ? "AUDIO ONLY" : "VIDEO PENUH"
 						}),
 						encryptionActive && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
@@ -47570,10 +47209,10 @@ function VoiceToTextDrawer({ isOpen, onClose, voiceState, roomName, encryptionPa
 * Mengimplementasikan Doktrin 1, 2, 3, 4, dan 5 secara terpadu
 * ============================================================================
 */
-function InCallWorkspace({ roomName, participantName, onUpdateParticipantName, lowBandwidthMode, localGps, onToggleLowBandwidth, onLeave, onOpenQrModal, onShareVtcLink, shareLinkStatus, encryptionPassphrase, onChangeEncryptionPassphrase }) {
+function InCallWorkspace({ roomName, participantName, onUpdateParticipantName, localGps, onLeave, onOpenQrModal, onShareVtcLink, shareLinkStatus, encryptionPassphrase, onChangeEncryptionPassphrase }) {
 	const room = Rt();
 	const participants = cc();
-	const { localParticipant, isCameraEnabled } = ii();
+	const { localParticipant, isCameraEnabled, isMicrophoneEnabled, isScreenShareEnabled } = ii();
 	const connectionState = tt();
 	const isMobileDevice = useIsMobileDevice();
 	const encryptionActive = Boolean(encryptionPassphrase && encryptionPassphrase.trim());
@@ -47584,6 +47223,8 @@ function InCallWorkspace({ roomName, participantName, onUpdateParticipantName, l
 		source: Track.Source.ScreenShare,
 		withPlaceholder: false
 	}], { onlySubscribed: false });
+	const [viewMode, setViewMode] = (0, import_react.useState)("speaker");
+	const [pinnedKey, setPinnedKey] = (0, import_react.useState)("");
 	const [currentPage, setCurrentPage] = (0, import_react.useState)(0);
 	const [isChatOpen, setIsChatOpen] = (0, import_react.useState)(false);
 	const [unreadChatCount, setUnreadChatCount] = (0, import_react.useState)(0);
@@ -47591,7 +47232,9 @@ function InCallWorkspace({ roomName, participantName, onUpdateParticipantName, l
 	const [showRenameModal, setShowRenameModal] = (0, import_react.useState)(false);
 	const [isTranscriptOpen, setIsTranscriptOpen] = (0, import_react.useState)(false);
 	const [showEncryptionModal, setShowEncryptionModal] = (0, import_react.useState)(false);
-	const [dismissedVideoTip, setDismissedVideoTip] = (0, import_react.useState)(false);
+	const [showMoreMenu, setShowMoreMenu] = (0, import_react.useState)(false);
+	const [mediaPermissionError, setMediaPermissionError] = (0, import_react.useState)("");
+	const hasAutoPublishedRef = (0, import_react.useRef)(false);
 	const audioRecorder = useMeetingAudioRecorder({
 		roomName,
 		room
@@ -47635,27 +47278,72 @@ function InCallWorkspace({ roomName, participantName, onUpdateParticipantName, l
 		localGps?.latLngText,
 		localGps?.location
 	]);
+	const enableCameraAndMic = (0, import_react.useCallback)(async () => {
+		if (!localParticipant) return;
+		setMediaPermissionError("");
+		const errors = [];
+		try {
+			await localParticipant.setCameraEnabled(true);
+		} catch (err) {
+			console.warn("Gagal mengaktifkan kamera:", err);
+			errors.push("kamera");
+		}
+		try {
+			await localParticipant.setMicrophoneEnabled(true);
+		} catch (err) {
+			console.warn("Gagal mengaktifkan mikrofon:", err);
+			errors.push("mikrofon");
+		}
+		if (errors.length > 0) setMediaPermissionError(`Izin ${errors.join(" & ")} belum diberikan atau perangkat tidak tersedia. Izinkan akses lalu tekan "Aktifkan Ulang".`);
+	}, [localParticipant]);
+	(0, import_react.useEffect)(() => {
+		if (connectionState !== ConnectionState.Connected || !localParticipant) return;
+		if (hasAutoPublishedRef.current) return;
+		hasAutoPublishedRef.current = true;
+		enableCameraAndMic();
+	}, [
+		connectionState,
+		localParticipant,
+		enableCameraAndMic
+	]);
 	(0, import_react.useEffect)(() => {
 		if (!room) return;
 		try {
-			room.localParticipant?.setCameraEnabled(!lowBandwidthMode);
 			room.remoteParticipants?.forEach((p) => {
 				p.videoTrackPublications?.forEach((pub) => {
-					if (pub.source !== Track.Source.ScreenShare) {
-						if (typeof pub.setSubscribed === "function") pub.setSubscribed(!lowBandwidthMode);
-						if (typeof pub.setEnabled === "function") pub.setEnabled(!lowBandwidthMode);
-					}
+					if (typeof pub.setSubscribed === "function" && !pub.isSubscribed) pub.setSubscribed(true);
 				});
 			});
 		} catch (err) {
-			console.warn("Gagal mengatur mode hemat bandwidth:", err);
+			console.warn("Gagal memastikan subscription video remote:", err);
 		}
-		if (!lowBandwidthMode) setDismissedVideoTip(false);
-	}, [
-		room,
-		lowBandwidthMode,
-		participants.length
-	]);
+	}, [room, participants.length]);
+	const handleToggleMic = (0, import_react.useCallback)(async () => {
+		if (!localParticipant) return;
+		try {
+			await localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled);
+			setMediaPermissionError("");
+		} catch (err) {
+			setMediaPermissionError(err?.message || "Tidak dapat mengakses mikrofon.");
+		}
+	}, [localParticipant, isMicrophoneEnabled]);
+	const handleToggleCam = (0, import_react.useCallback)(async () => {
+		if (!localParticipant) return;
+		try {
+			await localParticipant.setCameraEnabled(!isCameraEnabled);
+			setMediaPermissionError("");
+		} catch (err) {
+			setMediaPermissionError(err?.message || "Tidak dapat mengakses kamera.");
+		}
+	}, [localParticipant, isCameraEnabled]);
+	const handleToggleScreenShare = (0, import_react.useCallback)(async () => {
+		if (!localParticipant) return;
+		try {
+			await localParticipant.setScreenShareEnabled(!isScreenShareEnabled);
+		} catch (err) {
+			console.warn("Share screen dibatalkan atau gagal:", err);
+		}
+	}, [localParticipant, isScreenShareEnabled]);
 	/**
 	* ============================================================================
 	* DOKTRIN 2: SMART GRID 4 KOTAK (PRIORITAS SUARA & SCREEN SHARE)
@@ -47711,6 +47399,24 @@ function InCallWorkspace({ roomName, participantName, onUpdateParticipantName, l
 		const startIndex = currentPage * MAX_TILES_PER_PAGE;
 		return sortedGridItems.slice(startIndex, startIndex + MAX_TILES_PER_PAGE);
 	}, [sortedGridItems, currentPage]);
+	const mainStageItem = (0, import_react.useMemo)(() => {
+		if (sortedGridItems.length === 0) return null;
+		if (pinnedKey) {
+			const foundPinned = sortedGridItems.find((item) => item.key === pinnedKey);
+			if (foundPinned) return foundPinned;
+		}
+		const screenItem = sortedGridItems.find((i) => i.trackRef?.source === Track.Source.ScreenShare);
+		if (screenItem) return screenItem;
+		const speakingRemote = sortedGridItems.find((i) => !i.participant?.isLocal && i.participant?.isSpeaking);
+		if (speakingRemote) return speakingRemote;
+		const firstRemote = sortedGridItems.find((i) => !i.participant?.isLocal);
+		if (firstRemote) return firstRemote;
+		return sortedGridItems[0];
+	}, [sortedGridItems, pinnedKey]);
+	const stripItems = (0, import_react.useMemo)(() => {
+		if (!mainStageItem) return [];
+		return sortedGridItems.filter((item) => item.key !== mainStageItem.key);
+	}, [sortedGridItems, mainStageItem]);
 	/**
 	* ============================================================================
 	* DOKTRIN 4: FITUR UBAH NAMA DI TENGAH RAPAT
@@ -47797,13 +47503,12 @@ function InCallWorkspace({ roomName, participantName, onUpdateParticipantName, l
 		isSwitchingCamera
 	]);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "flex flex-col h-[100dvh] w-full overflow-hidden",
+		className: "flex flex-col h-[100dvh] w-full overflow-hidden bg-slate-950",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pa, {}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LiveKitHeaderHUD, {
 				roomName,
 				participantName,
-				lowBandwidthMode,
 				localGps,
 				onOpenQrModal,
 				onShareVtcLink,
@@ -47813,92 +47518,125 @@ function InCallWorkspace({ roomName, participantName, onUpdateParticipantName, l
 				encryptionActive,
 				onOpenEncryptionModal: () => setShowEncryptionModal(true)
 			}),
-			!lowBandwidthMode && !dismissedVideoTip && (isMobileDevice || participants.length > 4) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "shrink-0 bg-amber-950/90 border-b border-amber-400/50 px-3 py-1.5 flex items-center justify-between gap-2 text-[10px] sm:text-xs text-amber-200 z-20",
+			mediaPermissionError && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "shrink-0 bg-amber-950/90 border-b border-amber-400/50 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-xs text-amber-200 z-20",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "flex items-center gap-1.5 min-w-0",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, { className: "w-3.5 h-3.5 text-amber-300 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, { className: "w-3.5 h-3.5 text-amber-300 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 						className: "leading-snug",
-						children: [
-							"Mode Video Penuh aktif (",
-							participants.length,
-							" peserta). Tampilan dibatasi 4 tile/halaman agar HP/tablet tetap dingin. Gunakan ",
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: "AUDIO ONLY" }),
-							" untuk rapat besar yang lebih stabil."
-						]
+						children: mediaPermissionError
 					})]
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-					type: "button",
-					onClick: () => setDismissedVideoTip(true),
-					className: "p-1 rounded text-amber-300 hover:bg-amber-900/60 shrink-0 cursor-pointer",
-					title: "Tutup info",
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-3.5 h-3.5" })
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center gap-1.5 shrink-0",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: enableCameraAndMic,
+						className: "px-2.5 py-1 rounded-md bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-[10px] uppercase cursor-pointer",
+						children: "Aktifkan Ulang"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: () => setMediaPermissionError(""),
+						className: "p-1 rounded text-amber-300 hover:bg-amber-900/60 cursor-pointer",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-3.5 h-3.5" })
+					})]
 				})]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "flex-1 min-h-0 w-full relative overflow-hidden bg-slate-900 p-1.5 sm:p-2.5",
+				className: "flex-1 min-h-0 w-full relative overflow-hidden bg-slate-950 flex flex-col p-1.5 sm:p-2 gap-1.5",
 				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: `tactical-smart-grid grid gap-1.5 sm:gap-2.5 h-full w-full overflow-y-auto ${visibleGridItems.length <= 1 ? "grid-cols-1" : "grid-cols-2"}`,
-						children: visibleGridItems.map((item) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CustomParticipantTile, {
-							trackRef: item.trackRef,
-							participant: item.participant,
-							localGps,
-							localCallsign: participantName
-						}, item.key))
-					}),
-					sortedGridItems.length > MAX_TILES_PER_PAGE && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					sortedGridItems.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "absolute top-2.5 right-2.5 z-25 flex items-center gap-1",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 							type: "button",
-							onClick: () => setCurrentPage((prev) => Math.max(0, prev - 1)),
-							disabled: currentPage === 0,
-							className: "absolute left-2 top-1/2 -translate-y-1/2 z-20 p-2 sm:p-3 rounded-full bg-slate-950/65 hover:bg-slate-900/85 disabled:opacity-25 backdrop-blur-sm border border-sky-300/45 text-sky-200 shadow-lg transition-all cursor-pointer disabled:cursor-not-allowed",
-							title: "Halaman Peserta Sebelumnya (Prev Page)",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, { className: "w-5 h-5 sm:w-6 sm:h-6 text-cyan-300" })
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-							type: "button",
-							onClick: () => setCurrentPage((prev) => Math.min(totalPages - 1, prev + 1)),
-							disabled: currentPage >= totalPages - 1,
-							className: "absolute right-2 top-1/2 -translate-y-1/2 z-20 p-2 sm:p-3 rounded-full bg-slate-950/65 hover:bg-slate-900/85 disabled:opacity-25 backdrop-blur-sm border border-sky-300/45 text-sky-200 shadow-lg transition-all cursor-pointer disabled:cursor-not-allowed",
-							title: "Halaman Peserta Berikutnya (Next Page)",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-5 h-5 sm:w-6 sm:h-6 text-cyan-300" })
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-slate-950/75 backdrop-blur-sm border border-sky-300/40 text-[10px] font-mono font-bold text-cyan-300 tracking-wider uppercase whitespace-nowrap",
-							children: [
-								"HAL ",
-								currentPage + 1,
-								"/",
-								totalPages,
-								" · ",
-								participants.length,
-								" PESERTA"
-							]
+							onClick: () => setViewMode((m) => m === "speaker" ? "gallery" : "speaker"),
+							className: "min-h-[30px] px-2 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-sky-300/35 text-sky-200 text-[10px] font-bold uppercase flex items-center gap-1 backdrop-blur-sm cursor-pointer shadow",
+							title: viewMode === "speaker" ? "Beralih ke Tampilan Grid" : "Beralih ke Tampilan Speaker (Zoom)",
+							children: viewMode === "speaker" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LayoutGrid, { className: "w-3.5 h-3.5 text-cyan-300" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "hidden sm:inline",
+								children: "GRID"
+							})] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Maximize2, { className: "w-3.5 h-3.5 text-cyan-300" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "hidden sm:inline",
+								children: "SPEAKER"
+							})] })
 						})
-					] }),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "pointer-events-none absolute inset-0 z-10 flex flex-col justify-between p-3 overflow-hidden",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "flex items-start justify-end",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "text-[9px] sm:text-[10px] font-bold tracking-widest text-sky-300/75 uppercase drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]",
-									children: ["CONFIDENTIAL - DISKOMLEKAU · ", roomName]
-								})
+					}),
+					viewMode === "speaker" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [stripItems.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "shrink-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 pr-16",
+						children: stripItems.map((item) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "shrink-0 w-28 sm:w-36 md:w-44 aspect-video",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CustomParticipantTile, {
+								trackRef: item.trackRef,
+								participant: item.participant,
+								localGps,
+								localCallsign: participantName,
+								compact: true,
+								isPinned: pinnedKey === item.key,
+								mirrorLocal: cameraFacingMode === "user",
+								onTogglePin: () => setPinnedKey((prev) => prev === item.key ? "" : item.key)
+							})
+						}, item.key))
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "flex-1 min-h-0 w-full relative",
+						children: mainStageItem && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CustomParticipantTile, {
+							trackRef: mainStageItem.trackRef,
+							participant: mainStageItem.participant,
+							localGps,
+							localCallsign: participantName,
+							isMainStage: true,
+							isPinned: pinnedKey === mainStageItem.key,
+							mirrorLocal: cameraFacingMode === "user",
+							onTogglePin: () => setPinnedKey((prev) => prev === mainStageItem.key ? "" : mainStageItem.key)
+						}, mainStageItem.key)
+					})] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex-1 min-h-0 w-full relative",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: `grid gap-1.5 sm:gap-2 h-full w-full ${visibleGridItems.length <= 1 ? "grid-cols-1" : "grid-cols-2"}`,
+							children: visibleGridItems.map((item) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CustomParticipantTile, {
+								trackRef: item.trackRef,
+								participant: item.participant,
+								localGps,
+								localCallsign: participantName,
+								isPinned: pinnedKey === item.key,
+								mirrorLocal: cameraFacingMode === "user",
+								onTogglePin: () => {
+									setPinnedKey(item.key);
+									setViewMode("speaker");
+								}
+							}, item.key))
+						}), sortedGridItems.length > MAX_TILES_PER_PAGE && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								onClick: () => setCurrentPage((prev) => Math.max(0, prev - 1)),
+								disabled: currentPage === 0,
+								className: "absolute left-2 top-1/2 -translate-y-1/2 z-20 p-2 rounded-full bg-slate-950/70 hover:bg-slate-900 disabled:opacity-25 border border-sky-300/45 text-sky-200 cursor-pointer",
+								title: "Halaman Sebelumnya",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, { className: "w-5 h-5 text-cyan-300" })
 							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "flex items-center justify-center my-auto",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "text-center opacity-10 select-none",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-										className: "text-sm sm:text-xl md:text-2xl font-extrabold tracking-[0.28em] text-sky-300 uppercase",
-										children: "CONFIDENTIAL - DISKOMLEKAU"
-									})
-								})
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								onClick: () => setCurrentPage((prev) => Math.min(totalPages - 1, prev + 1)),
+								disabled: currentPage >= totalPages - 1,
+								className: "absolute right-2 top-1/2 -translate-y-1/2 z-20 p-2 rounded-full bg-slate-950/70 hover:bg-slate-900 disabled:opacity-25 border border-sky-300/45 text-sky-200 cursor-pointer",
+								title: "Halaman Berikutnya",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-5 h-5 text-cyan-300" })
 							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {})
-						]
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20 px-2.5 py-0.5 rounded-full bg-slate-950/75 border border-sky-300/40 text-[10px] font-mono font-bold text-cyan-300",
+								children: [
+									"HAL ",
+									currentPage + 1,
+									"/",
+									totalPages
+								]
+							})
+						] })]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "pointer-events-none absolute inset-0 z-10 flex items-center justify-center overflow-hidden",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-sm sm:text-xl md:text-2xl font-extrabold tracking-[0.28em] text-sky-300 opacity-[0.06] uppercase select-none",
+							children: "CONFIDENTIAL - DISKOMLEKAU"
+						})
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RealTimeChatOverlay, {
 						isOpen: isChatOpen,
@@ -47915,7 +47653,70 @@ function InCallWorkspace({ roomName, participantName, onUpdateParticipantName, l
 						roomName,
 						encryptionPassphrase,
 						onOpenEncryptionModal: () => setShowEncryptionModal(true)
-					})
+					}),
+					showMoreMenu && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "absolute inset-0 z-30",
+						onClick: () => setShowMoreMenu(false)
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "absolute bottom-2 right-2 z-40 w-60 bg-slate-900/98 backdrop-blur-md border border-sky-300/40 rounded-2xl shadow-2xl p-2 space-y-1",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => {
+									setShowMoreMenu(false);
+									setShowParticipantsModal(true);
+								},
+								className: "w-full min-h-[42px] px-3 py-2 rounded-xl hover:bg-slate-800 text-sky-100 text-xs font-bold flex items-center gap-2.5 cursor-pointer",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, { className: "w-4 h-4 text-sky-300 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+									"Daftar Peserta (",
+									participants.length,
+									")"
+								] })]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => {
+									setShowMoreMenu(false);
+									handlePromptChangeName();
+								},
+								className: "w-full min-h-[42px] px-3 py-2 rounded-xl hover:bg-slate-800 text-sky-100 text-xs font-bold flex items-center gap-2.5 cursor-pointer",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PenLine, { className: "w-4 h-4 text-cyan-300 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Ubah Callsign / Nama" })]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => {
+									setShowMoreMenu(false);
+									setShowEncryptionModal(true);
+								},
+								className: "w-full min-h-[42px] px-3 py-2 rounded-xl hover:bg-slate-800 text-sky-100 text-xs font-bold flex items-center justify-between gap-2 cursor-pointer",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "flex items-center gap-2.5",
+									children: [encryptionActive ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldCheck, { className: "w-4 h-4 text-emerald-300 shrink-0" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lock, { className: "w-4 h-4 text-sky-300 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Enkripsi Data/File" })]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: `text-[9px] px-1.5 py-0.5 rounded font-mono ${encryptionActive ? "bg-emerald-950 text-emerald-300 border border-emerald-400/50" : "bg-slate-800 text-slate-400"}`,
+									children: encryptionActive ? "ON" : "OFF"
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => {
+									setShowMoreMenu(false);
+									onShareVtcLink?.();
+								},
+								className: "w-full min-h-[42px] px-3 py-2 rounded-xl hover:bg-slate-800 text-sky-100 text-xs font-bold flex items-center gap-2.5 cursor-pointer",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Share2, { className: "w-4 h-4 text-cyan-300 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: shareLinkStatus || "Share Link VTC" })]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => {
+									setShowMoreMenu(false);
+									onOpenQrModal?.();
+								},
+								className: "w-full min-h-[42px] px-3 py-2 rounded-xl hover:bg-slate-800 text-sky-100 text-xs font-bold flex items-center gap-2.5 cursor-pointer",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(QrCode, { className: "w-4 h-4 text-sky-300 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "QR Undangan" })]
+							})
+						]
+					})] })
 				]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RealTimeParticipantsModal, {
@@ -47950,137 +47751,123 @@ function InCallWorkspace({ roomName, participantName, onUpdateParticipantName, l
 				errorMessage: audioRecorder.recorderError
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-				className: "shrink-0 bg-blue-950/95 border-t border-sky-300/35 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:px-3 z-40",
+				className: "shrink-0 bg-slate-950 px-1.5 sm:px-3 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex justify-center z-40",
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:flex lg:flex-wrap lg:items-center lg:justify-center gap-1.5 sm:gap-2 w-full",
+					className: "w-full max-w-2xl md:w-auto flex items-center justify-between md:justify-center gap-0.5 sm:gap-1.5 bg-slate-900/95 backdrop-blur-md border border-sky-300/25 rounded-2xl px-1.5 sm:px-3 py-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.65)]",
 					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(j, {
-							source: Track.Source.Microphone,
-							showIcon: true,
-							className: "min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 !px-2 !py-1.5 !rounded-lg !border !border-sky-300/45 !bg-slate-900 hover:!bg-slate-800 !text-sky-200 !text-[10px] sm:!text-xs !font-bold !tracking-wide !uppercase transition-all cursor-pointer",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "MIC" })
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: handleToggleMic,
+							className: `flex-1 md:flex-none md:min-w-[60px] min-h-[48px] px-1 sm:px-2.5 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9px] sm:text-[10px] font-bold transition-colors cursor-pointer ${isMicrophoneEnabled ? "text-slate-100 hover:bg-slate-800" : "text-red-300 bg-red-950/60 hover:bg-red-900/70"}`,
+							title: isMicrophoneEnabled ? "Matikan Mikrofon" : "Nyalakan Mikrofon",
+							children: [isMicrophoneEnabled ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mic, { className: "w-4 h-4 sm:w-5 sm:h-5 shrink-0" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MicOff, { className: "w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-red-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "leading-none truncate max-w-full",
+								children: "Mic"
+							})]
 						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(j, {
-							source: Track.Source.Camera,
-							showIcon: true,
-							className: "min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 !px-2 !py-1.5 !rounded-lg !border !border-sky-300/45 !bg-slate-900 hover:!bg-slate-800 !text-sky-200 !text-[10px] sm:!text-xs !font-bold !tracking-wide !uppercase transition-all cursor-pointer",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "CAM" })
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: handleToggleCam,
+							className: `flex-1 md:flex-none md:min-w-[60px] min-h-[48px] px-1 sm:px-2.5 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9px] sm:text-[10px] font-bold transition-colors cursor-pointer ${isCameraEnabled ? "text-slate-100 hover:bg-slate-800" : "text-red-300 bg-red-950/60 hover:bg-red-900/70"}`,
+							title: isCameraEnabled ? "Matikan Kamera" : "Nyalakan Kamera",
+							children: [isCameraEnabled ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Video, { className: "w-4 h-4 sm:w-5 sm:h-5 shrink-0" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VideoOff, { className: "w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-red-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "leading-none truncate max-w-full",
+								children: "Cam"
+							})]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
 							onClick: handleSwitchCamera,
 							disabled: isSwitchingCamera,
-							className: "min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-cyan-300/50 bg-slate-900 hover:bg-slate-800 text-cyan-300 text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer disabled:opacity-50",
-							title: "Switch Camera (Pindah Kamera Depan / Belakang)",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SwitchCamera, { className: `w-4 h-4 shrink-0 ${isSwitchingCamera ? "animate-spin" : ""}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "truncate",
-								children: "FLIP"
+							className: "flex-1 md:flex-none md:min-w-[60px] min-h-[48px] px-1 sm:px-2.5 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9px] sm:text-[10px] font-bold text-slate-100 hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer",
+							title: "Pindah Kamera Depan / Belakang",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SwitchCamera, { className: `w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-cyan-300 ${isSwitchingCamera ? "animate-spin" : ""}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "leading-none truncate max-w-full",
+								children: "Flip"
 							})]
 						}),
-						!isMobileDevice && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(j, {
-							source: Track.Source.ScreenShare,
-							showIcon: true,
-							className: "lk-custom-screenshare-toggle min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1.5 !px-2.5 !py-1.5 !rounded-lg !border !border-sky-300/45 !bg-slate-900 hover:!bg-slate-800 !text-sky-300 !text-[10px] sm:!text-xs !font-bold !tracking-wide !uppercase transition-all cursor-pointer",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "SCREEN" })
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						!isMobileDevice && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
-							onClick: audioRecorder.isRecording ? audioRecorder.stopRecording : audioRecorder.startRecording,
-							className: `min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer ${audioRecorder.isRecording ? "bg-red-600 hover:bg-red-500 text-white border-red-400 shadow-[0_0_18px_rgba(239,68,68,0.7)] animate-pulse" : "bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-300 border-emerald-500/50"}`,
-							title: audioRecorder.isRecording ? "Hentikan Perekaman Audio & Simpan Berkas" : "Mulai Rekam Audio Rapat (Hemat Ukuran File, 28 kbps Opus, Audio Only)",
-							children: audioRecorder.isRecording ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Square, { className: "w-3.5 h-3.5 fill-current shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-								className: "truncate",
-								children: ["STOP ", audioRecorder.durationText]
-							})] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mic, { className: "w-4 h-4 text-emerald-400 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "truncate",
-								children: "REKAM AUDIO"
-							})] })
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-							type: "button",
-							onClick: () => {
-								setIsChatOpen(false);
-								setIsTranscriptOpen((prev) => !prev);
-							},
-							className: `relative min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer ${isTranscriptOpen || voiceToText.isListening ? "bg-cyan-400/25 text-cyan-200 border-cyan-300/70 shadow-[0_0_16px_rgba(34,211,238,0.4)]" : "bg-slate-900 hover:bg-slate-800 text-sky-200 border-sky-300/45"}`,
-							title: "Panel Voice-to-Text Transkripsi Percakapan Bahasa Indonesia (id-ID)",
-							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FileText, { className: "w-4 h-4 text-cyan-300 shrink-0" }),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "truncate",
-									children: "VTT"
-								}),
-								voiceToText.isListening && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping shrink-0" }),
-								voiceToText.transcriptList.length > 0 && !isTranscriptOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "px-1.5 rounded-full bg-cyan-300 text-slate-950 text-[10px] font-extrabold",
-									children: voiceToText.transcriptList.length
-								})
-							]
+							onClick: handleToggleScreenShare,
+							className: `md:min-w-[64px] min-h-[48px] px-2.5 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition-colors cursor-pointer ${isScreenShareEnabled ? "bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30" : "text-emerald-300 hover:bg-slate-800"}`,
+							title: "Bagikan Layar",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MonitorUp, { className: "w-5 h-5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "leading-none",
+								children: "Share"
+							})]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
 							onClick: () => {
 								setIsTranscriptOpen(false);
+								setShowMoreMenu(false);
 								setIsChatOpen((prev) => !prev);
 							},
-							className: `relative min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer ${isChatOpen ? "bg-sky-300 text-slate-950 border-sky-200 shadow-[0_0_16px_rgba(125,211,252,0.45)]" : "bg-slate-900 hover:bg-slate-800 text-sky-300 border-sky-300/45"}`,
-							title: "Buka Panel Chat Korespondensi Real-Time",
+							className: `relative flex-1 md:flex-none md:min-w-[60px] min-h-[48px] px-1 sm:px-2.5 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9px] sm:text-[10px] font-bold transition-colors cursor-pointer ${isChatOpen ? "bg-sky-400/20 text-sky-200" : "text-slate-100 hover:bg-slate-800"}`,
+							title: "Chat Korespondensi Real-Time",
 							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageSquare, { className: "w-4 h-4 shrink-0" }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageSquare, { className: "w-4 h-4 sm:w-5 sm:h-5 shrink-0" }),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "truncate",
-									children: "CHAT"
+									className: "leading-none truncate max-w-full",
+									children: "Chat"
 								}),
 								unreadChatCount > 0 && !isChatOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "px-1.5 rounded-full bg-cyan-300 text-slate-950 text-[10px] font-extrabold",
+									className: "absolute top-0.5 right-1 px-1 rounded-full bg-cyan-300 text-slate-950 text-[8px] font-extrabold leading-tight",
 									children: unreadChatCount
 								})
 							]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
-							onClick: () => setShowEncryptionModal(true),
-							className: `min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer ${encryptionActive ? "bg-emerald-950/85 hover:bg-emerald-900 text-emerald-200 border-emerald-400/70" : "bg-slate-900 hover:bg-slate-800 text-sky-200 border-sky-300/40"}`,
-							title: "Atur Passphrase Enkripsi Sisi Klien AES-256-GCM (Chat & File Ekspor)",
-							children: [encryptionActive ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldCheck, { className: "w-4 h-4 text-emerald-300 shrink-0" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lock, { className: "w-4 h-4 text-sky-300 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "truncate",
-								children: encryptionActive ? "ENC ON" : "ENKRIPSI"
+							onClick: audioRecorder.isRecording ? audioRecorder.stopRecording : audioRecorder.startRecording,
+							className: `flex-1 md:flex-none md:min-w-[64px] min-h-[48px] px-1 sm:px-2.5 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9px] sm:text-[10px] font-bold transition-colors cursor-pointer ${audioRecorder.isRecording ? "bg-red-600/85 text-white animate-pulse" : "text-emerald-300 hover:bg-slate-800"}`,
+							title: audioRecorder.isRecording ? "Hentikan & Simpan Rekaman Audio" : "Rekam Audio Rapat (Hemat Ukuran File)",
+							children: [audioRecorder.isRecording ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Square, { className: "w-4 h-4 sm:w-5 sm:h-5 fill-current shrink-0" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Disc, { className: "w-4 h-4 sm:w-5 sm:h-5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "leading-none truncate max-w-full",
+								children: audioRecorder.isRecording ? audioRecorder.durationText : "Rekam"
 							})]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
-							onClick: () => onToggleLowBandwidth(!lowBandwidthMode),
-							className: `min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer ${lowBandwidthMode ? "bg-amber-400 text-slate-950 border-amber-200" : "bg-slate-900 hover:bg-slate-800 text-sky-200 border-sky-300/40"}`,
-							title: "Beralih antara Mode Audio Only (Default Multi-User Hemat Data) dan Mode Video Penuh",
-							children: [lowBandwidthMode ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Zap, { className: "w-4 h-4 shrink-0" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ZapOff, { className: "w-4 h-4 text-sky-300 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "truncate",
-								children: lowBandwidthMode ? "AUDIO ONLY" : "VIDEO PENUH"
-							})]
+							onClick: () => {
+								setIsChatOpen(false);
+								setShowMoreMenu(false);
+								setIsTranscriptOpen((prev) => !prev);
+							},
+							className: `relative flex-1 md:flex-none md:min-w-[60px] min-h-[48px] px-1 sm:px-2.5 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9px] sm:text-[10px] font-bold transition-colors cursor-pointer ${isTranscriptOpen || voiceToText.isListening ? "bg-cyan-400/20 text-cyan-200" : "text-slate-100 hover:bg-slate-800"}`,
+							title: "Transkripsi Suara (id-ID)",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FileText, { className: "w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-cyan-300" }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "leading-none truncate max-w-full",
+									children: "VTT"
+								}),
+								voiceToText.isListening && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "absolute top-1 right-1.5 w-2 h-2 rounded-full bg-cyan-400 animate-ping" })
+							]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
-							onClick: handlePromptChangeName,
-							className: "min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-sky-300/55 bg-sky-400/15 hover:bg-sky-400/25 text-sky-200 text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer",
-							title: "Ubah Callsign / Nama Personel Secara Real-Time",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PenLine, { className: "w-3.5 h-3.5 text-cyan-300 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "truncate",
-								children: "NAMA"
-							})]
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-							type: "button",
-							onClick: () => setShowParticipantsModal(true),
-							className: "min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-sky-300/40 bg-slate-900 hover:bg-slate-800 text-sky-200 text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-colors cursor-pointer",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, { className: "w-4 h-4 text-sky-300 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-								className: "truncate",
-								children: [participants.length, " ORG"]
-							})]
+							onClick: () => setShowMoreMenu((prev) => !prev),
+							className: `relative flex-1 md:flex-none md:min-w-[56px] min-h-[48px] px-1 sm:px-2 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9px] sm:text-[10px] font-bold transition-colors cursor-pointer ${showMoreMenu ? "bg-slate-700 text-white" : "text-slate-200 hover:bg-slate-800"}`,
+							title: "Menu Lainnya (Peserta, Nama, Enkripsi, Share, QR)",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ellipsis, { className: "w-4 h-4 sm:w-5 sm:h-5 shrink-0" }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "leading-none truncate max-w-full",
+									children: "Menu"
+								}),
+								encryptionActive && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "absolute top-1 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-400" })
+							]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
 							onClick: onLeave,
-							className: "min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg border border-red-400/80 bg-red-600/90 hover:bg-red-500 text-white text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-colors cursor-pointer",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PhoneOff, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "KELUAR" })]
+							className: "flex-1 md:flex-none md:min-w-[66px] min-h-[48px] px-2 sm:px-3 py-1 rounded-xl bg-red-600 hover:bg-red-500 text-white flex flex-col items-center justify-center gap-0.5 text-[9px] sm:text-[10px] font-bold transition-colors cursor-pointer shadow-lg ml-0.5",
+							title: "Keluar Rapat",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PhoneOff, { className: "w-4 h-4 sm:w-5 sm:h-5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "leading-none truncate max-w-full",
+								children: "Keluar"
+							})]
 						})
 					]
 				})
@@ -48131,7 +47918,6 @@ function App() {
 	const [isLoading, setIsLoading] = (0, import_react.useState)(false);
 	const [isDeepLinkJoining, setIsDeepLinkJoining] = (0, import_react.useState)(false);
 	const [errorMsg, setErrorMsg] = (0, import_react.useState)("");
-	const [lowBandwidthMode, setLowBandwidthMode] = (0, import_react.useState)(true);
 	const [encryptionPassphrase, setEncryptionPassphrase] = (0, import_react.useState)("");
 	const [showLobbyPassphrase, setShowLobbyPassphrase] = (0, import_react.useState)(false);
 	const [showQrModal, setShowQrModal] = (0, import_react.useState)(false);
@@ -48323,7 +48109,7 @@ function App() {
 	};
 	const isCallsignEmpty = !participantName.trim();
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: `flex flex-col w-full font-mono bg-slate-900 text-sky-300 select-none ${appState === "IN_CALL" ? "h-[100dvh] overflow-hidden" : "min-h-[100dvh] overflow-x-hidden"} ${lowBandwidthMode ? "low-bandwidth-active" : ""}`,
+		className: `flex flex-col w-full font-mono bg-slate-900 text-sky-300 select-none ${appState === "IN_CALL" ? "h-[100dvh] overflow-hidden" : "min-h-[100dvh] overflow-x-hidden"}`,
 		children: [
 			isDeepLinkJoining && appState === "LOBBY" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "flex-1 flex flex-col items-center justify-center p-6 bg-blue-950 text-center",
@@ -48500,16 +48286,10 @@ function App() {
 										onClick: () => setShowAdvancedConfig(!showAdvancedConfig),
 										className: "min-h-[38px] text-[11px] text-blue-400 hover:text-sky-300 flex items-center gap-1.5 cursor-pointer",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidersHorizontal, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: showAdvancedConfig ? "Sembunyikan Server LiveKit" : "Konfigurasi WSS LiveKit" })]
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-										type: "button",
-										onClick: () => setLowBandwidthMode(!lowBandwidthMode),
-										className: `min-h-[38px] text-[10px] px-2.5 py-1.5 rounded-lg border font-bold tracking-wider uppercase cursor-pointer ${lowBandwidthMode ? "bg-amber-400/20 border-amber-300 text-amber-300" : "bg-blue-950/70 border-sky-300/35 text-sky-200 hover:border-cyan-300"}`,
-										children: lowBandwidthMode ? "✓ AUDIO ONLY (DEFAULT MULTI-USER)" : "MODE VIDEO PENUH"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "inline-flex items-center gap-1.5 text-[10px] px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-400/40 text-sky-200 font-bold uppercase tracking-wider",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Video, { className: "w-3.5 h-3.5 text-cyan-300" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "MODE VIDEO AKTIF" })]
 									})]
-								}),
-								!lowBandwidthMode && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "p-2.5 rounded-lg bg-amber-950/55 border border-amber-400/40 text-[11px] text-amber-200 flex items-start gap-2",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, { className: "w-4 h-4 text-amber-300 shrink-0 mt-0.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Mode Video Penuh dapat membuat HP/tablet cepat panas atau lag pada rapat banyak peserta. Grid otomatis menampilkan 4 tile per halaman." })]
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: "p-3 rounded-xl bg-emerald-950/25 border border-emerald-400/30 space-y-1.5",
@@ -48623,7 +48403,7 @@ function App() {
 				})]
 			})] }),
 			appState === "IN_CALL" && token && serverUrl && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ku, {
-				video: !lowBandwidthMode,
+				video: true,
 				audio: true,
 				token,
 				serverUrl,
@@ -48639,9 +48419,7 @@ function App() {
 					roomName,
 					participantName,
 					onUpdateParticipantName: setParticipantName,
-					lowBandwidthMode,
 					localGps,
-					onToggleLowBandwidth: setLowBandwidthMode,
 					onLeave: handleLeaveCall,
 					onOpenQrModal: () => setShowQrModal(true),
 					onShareVtcLink: handleShareVtcLink,

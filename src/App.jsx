@@ -87,6 +87,7 @@ import {
   Volume2,
   MonitorUp,
   Video,
+  VideoOff,
   Disc,
   Square,
   FileText,
@@ -99,6 +100,11 @@ import {
   Unlock,
   Eye,
   EyeOff,
+  Pin,
+  PinOff,
+  MoreHorizontal,
+  LayoutGrid,
+  Maximize2,
 } from 'lucide-react';
 import {
   isWebCryptoSupported,
@@ -625,13 +631,78 @@ function TniAuLogo({ className = 'w-9 h-9' }) {
  * Format isi overlay: "CALLSIGN | LAT,LNG | NAMA LOKASI"
  * ============================================================================
  */
-function CustomParticipantTile({ trackRef, participant, localGps, localCallsign }) {
+function CustomParticipantTile({
+  trackRef,
+  participant,
+  localGps,
+  localCallsign,
+  isMainStage = false,
+  isPinned = false,
+  onTogglePin,
+  mirrorLocal = true,
+  compact = false,
+}) {
+  const videoRef = useRef(null);
   const targetParticipant = trackRef?.participant || participant;
   const participantInfo = useParticipantInfo({ participant: targetParticipant });
 
   const meta = parseParticipantMetadata(targetParticipant);
   const isLocal = Boolean(targetParticipant?.isLocal);
   const isScreenShare = trackRef?.source === Track.Source.ScreenShare;
+  const isSpeaking = Boolean(targetParticipant?.isSpeaking);
+
+  // Ambil track video langsung dari LiveKit publication agar selalu ter-attach dengan benar
+  const publication =
+    trackRef?.publication ||
+    (targetParticipant && typeof targetParticipant.getTrackPublication === 'function'
+      ? targetParticipant.getTrackPublication(
+          isScreenShare ? Track.Source.ScreenShare : Track.Source.Camera
+        )
+      : undefined);
+
+  const videoTrack = publication?.track;
+  const isVideoTrackMuted = publication
+    ? Boolean(publication.isMuted)
+    : !isScreenShare && !targetParticipant?.isCameraEnabled;
+
+  const hasLiveVideo = Boolean(
+    videoTrack &&
+      videoTrack.kind === Track.Kind.Video &&
+      !isVideoTrackMuted &&
+      (isLocal || publication?.isSubscribed !== false)
+  );
+
+  const isMicEnabled =
+    typeof targetParticipant?.isMicrophoneEnabled === 'boolean'
+      ? targetParticipant.isMicrophoneEnabled
+      : true;
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el || !videoTrack || typeof videoTrack.attach !== 'function') {
+      return undefined;
+    }
+
+    try {
+      videoTrack.attach(el);
+      el.muted = true; // Audio remote ditangani <RoomAudioRenderer />, mencegah echo & blokir autoplay
+      el.playsInline = true;
+      const playPromise = el.play?.();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {});
+      }
+    } catch (err) {
+      console.warn('Gagal attach track video LiveKit:', err);
+    }
+
+    return () => {
+      try {
+        videoTrack.detach(el);
+      } catch {
+        // Abaikan saat komponen unmount cepat
+      }
+    };
+  }, [videoTrack]);
 
   // 1. CALLSIGN
   const rawCallsign =
@@ -643,6 +714,13 @@ function CustomParticipantTile({ trackRef, participant, localGps, localCallsign 
     targetParticipant?.identity ||
     'PERSONEL';
   const callsignText = String(rawCallsign).split('\n')[0].trim().toUpperCase();
+  const initials = callsignText
+    .replace(/[^A-Z0-9\s]/g, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('') || 'AU';
 
   // 2. LAT,LNG
   let latLngText = 'GPS-STANDBY';
@@ -666,42 +744,122 @@ function CustomParticipantTile({ trackRef, participant, localGps, localCallsign 
       (localGps?.available ? 'MENDETEKSI LOKASI...' : localGps?.status || 'LOKASI-OFF')
     : meta?.location || meta?.region || 'LOKASI-TIDAK-TERSEDIA';
 
-  const overlayString = `${callsignText}${
-    isScreenShare ? ' [PRESENTASI]' : ''
-  } | ${latLngText} | ${locationText}`;
+  const overlayString = compact
+    ? callsignText
+    : `${callsignText}${isScreenShare ? ' [PRESENTASI]' : ''} | ${latLngText} | ${locationText}`;
+
+  const shouldMirror = isLocal && !isScreenShare && mirrorLocal;
 
   return (
-    <div className="tactical-tile-container relative w-full h-full min-h-[120px] overflow-hidden rounded-[10px]">
-      {trackRef && (
-        <ParticipantTile
-          trackRef={trackRef}
-          className="!h-full !w-full"
-        />
+    <div
+      onClick={compact && onTogglePin ? onTogglePin : undefined}
+      className={`group relative w-full h-full overflow-hidden bg-slate-950 border transition-all ${
+        compact ? 'rounded-xl cursor-pointer' : 'rounded-2xl'
+      } ${
+        isSpeaking
+          ? 'border-sky-400 shadow-[0_0_0_2px_rgba(56,189,248,0.85),0_0_20px_rgba(56,189,248,0.28)]'
+          : isPinned && !compact
+          ? 'border-cyan-300/70'
+          : 'border-slate-700/80'
+      }`}
+    >
+      {/* Elemen Video LiveKit langsung (playsInline + autoPlay + muted untuk mencegah echo/autoplay block) */}
+      <video
+        ref={videoRef}
+        autoPlay
+        playsInline
+        muted
+        className={`zoom-video-el absolute inset-0 w-full h-full ${
+          isScreenShare ? 'object-contain bg-slate-950' : 'object-cover'
+        } ${shouldMirror ? '-scale-x-100' : ''} ${hasLiveVideo ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+      />
+
+      {/* Avatar Zoom hanya tampil bila track video benar-benar mati / belum tersedia */}
+      {!hasLiveVideo && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-slate-900 via-blue-950/60 to-slate-950 p-3">
+          <div
+            className={`rounded-full bg-gradient-to-br from-sky-500/30 to-blue-700/50 border-2 flex items-center justify-center font-extrabold text-sky-100 shadow-lg ${
+              isSpeaking ? 'border-sky-400 ring-4 ring-sky-400/25' : 'border-sky-300/40'
+            } ${
+              compact
+                ? 'w-10 h-10 text-xs'
+                : isMainStage
+                ? 'w-24 h-24 sm:w-28 sm:h-28 text-2xl sm:text-3xl'
+                : 'w-14 h-14 sm:w-16 sm:h-16 text-lg'
+            }`}
+          >
+            {initials}
+          </div>
+          {!compact && (
+            <p className="mt-2.5 text-[11px] sm:text-xs font-bold text-sky-200 tracking-wider uppercase truncate max-w-[85%]">
+              {callsignText} {isLocal ? '(ANDA)' : ''}
+            </p>
+          )}
+          {!compact && (
+            <span className="mt-1 inline-flex items-center gap-1 text-[10px] text-slate-400 font-mono">
+              <VideoOff className="w-3 h-3" />
+              <span>KAMERA MATI</span>
+            </span>
+          )}
+        </div>
       )}
 
-      {/* Badge Indikator Prioritas di Pojok Kiri Atas Tile */}
-      <div className="pointer-events-none absolute top-1.5 left-1.5 z-40 flex items-center gap-1">
+      {/* Badge Pojok Kiri Atas */}
+      <div className="pointer-events-none absolute top-2 left-2 z-20 flex flex-wrap items-center gap-1">
         {isScreenShare && (
-          <span className="px-1.5 py-0.5 rounded bg-cyan-400/90 text-slate-950 font-mono font-bold text-[8px] md:text-[10px] uppercase flex items-center gap-1 shadow">
+          <span className="px-1.5 py-0.5 rounded-md bg-cyan-400/90 text-slate-950 font-mono font-bold text-[9px] uppercase flex items-center gap-1 shadow">
             <MonitorUp className="w-3 h-3" />
-            <span>SHARE SCREEN</span>
+            <span>{compact ? 'SCREEN' : 'SHARE SCREEN'}</span>
           </span>
         )}
-        {targetParticipant?.isSpeaking && !isScreenShare && (
-          <span className="px-1.5 py-0.5 rounded bg-sky-400/90 text-slate-950 font-mono font-bold text-[8px] md:text-[10px] uppercase flex items-center gap-1 shadow">
+        {isSpeaking && !isScreenShare && (
+          <span className="px-1.5 py-0.5 rounded-md bg-sky-400/90 text-slate-950 font-mono font-bold text-[9px] uppercase flex items-center gap-1 shadow">
             <Volume2 className="w-3 h-3" />
-            <span>ACTIVE SPEAKER</span>
+            <span>{compact ? 'LIVE' : 'SPEAKING'}</span>
+          </span>
+        )}
+        {isPinned && !compact && (
+          <span className="px-1.5 py-0.5 rounded-md bg-slate-950/75 border border-cyan-300/60 text-cyan-200 font-mono font-bold text-[9px] uppercase flex items-center gap-1">
+            <Pin className="w-2.5 h-2.5" />
+            <span>PIN</span>
           </span>
         )}
       </div>
 
-      {/* OVERLAY HUD TAKTIS SESUAI DOKTRIN 3 */}
-      <div className="absolute bottom-1 left-1 right-1 z-50 bg-black/50 backdrop-blur-sm text-white text-[9px] md:text-[11px] p-1 font-mono rounded pointer-events-none flex items-center justify-between gap-1.5">
-        <span className="truncate font-semibold tracking-tight">
-          {overlayString}
-        </span>
+      {/* Tombol Pin / Spotlight di Pojok Kanan Atas (untuk Zoom main stage) */}
+      {onTogglePin && !compact && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onTogglePin();
+          }}
+          className="absolute top-2 right-2 z-20 min-h-[30px] min-w-[30px] px-2 py-1 rounded-lg bg-slate-950/65 hover:bg-slate-900/90 border border-sky-300/30 text-sky-100 text-[10px] font-bold flex items-center gap-1 backdrop-blur-sm cursor-pointer transition-opacity sm:opacity-80 sm:group-hover:opacity-100"
+          title={isPinned ? 'Lepas Pin Video' : 'Pin Video ke Layar Utama'}
+        >
+          {isPinned ? <PinOff className="w-3 h-3 text-cyan-300" /> : <Pin className="w-3 h-3" />}
+          <span className="hidden sm:inline">{isPinned ? 'UNPIN' : 'PIN'}</span>
+        </button>
+      )}
 
-        {targetParticipant && (
+      {/* OVERLAY HUD TAKTIS & STATUS MIC (FORMAT ZOOM + GPS) */}
+      <div
+        className={`absolute z-20 bg-slate-950/65 backdrop-blur-sm text-white font-mono rounded-lg pointer-events-none flex items-center justify-between gap-1.5 border border-white/10 ${
+          compact
+            ? 'bottom-1 left-1 right-1 px-1.5 py-0.5 text-[9px]'
+            : 'bottom-2 left-2 right-2 px-2 py-1 text-[9px] sm:text-[11px]'
+        }`}
+      >
+        <div className="flex items-center gap-1.5 min-w-0">
+          {!isMicEnabled && (
+            <span className="inline-flex items-center justify-center p-0.5 rounded bg-red-600/90 text-white shrink-0">
+              <MicOff className={compact ? 'w-2.5 h-2.5' : 'w-3 h-3'} />
+            </span>
+          )}
+          <span className="truncate font-semibold tracking-tight">{overlayString}</span>
+        </div>
+
+        {!compact && targetParticipant && (
           <ParticipantContextIfNeeded participant={targetParticipant}>
             <ConnectionQualityIndicator className="!p-0 !bg-transparent shrink-0" />
           </ParticipantContextIfNeeded>
@@ -719,7 +877,6 @@ function CustomParticipantTile({ trackRef, participant, localGps, localCallsign 
 function LiveKitHeaderHUD({
   roomName,
   participantName,
-  lowBandwidthMode,
   localGps,
   onOpenQrModal,
   onShareVtcLink,
@@ -783,15 +940,6 @@ function LiveKitHeaderHUD({
                 PRESENTING
               </span>
             )}
-            <span
-              className={`px-2 py-0.5 rounded border text-[10px] font-bold tracking-wider uppercase shrink-0 ${
-                lowBandwidthMode
-                  ? 'bg-amber-950/90 border-amber-400/60 text-amber-300'
-                  : 'bg-blue-950/90 border-sky-300/45 text-sky-200'
-              }`}
-            >
-              {lowBandwidthMode ? 'AUDIO ONLY' : 'VIDEO PENUH'}
-            </span>
 
             {encryptionActive && (
               <button
@@ -2457,9 +2605,7 @@ function InCallWorkspace({
   roomName,
   participantName,
   onUpdateParticipantName,
-  lowBandwidthMode,
   localGps,
-  onToggleLowBandwidth,
   onLeave,
   onOpenQrModal,
   onShareVtcLink,
@@ -2469,7 +2615,8 @@ function InCallWorkspace({
 }) {
   const room = useRoomContext();
   const participants = useParticipants();
-  const { localParticipant, isCameraEnabled } = useLocalParticipant();
+  const { localParticipant, isCameraEnabled, isMicrophoneEnabled, isScreenShareEnabled } =
+    useLocalParticipant();
   const connectionState = useConnectionState();
   const isMobileDevice = useIsMobileDevice();
   const encryptionActive = Boolean(encryptionPassphrase && encryptionPassphrase.trim());
@@ -2483,7 +2630,9 @@ function InCallWorkspace({
     { onlySubscribed: false }
   );
 
-  // State Pagination untuk Smart Grid 4 Kotak (Doktrin 2)
+  // Zoom-style View Mode: default 'speaker' (video utama besar + strip thumbnail)
+  const [viewMode, setViewMode] = useState('speaker');
+  const [pinnedKey, setPinnedKey] = useState('');
   const [currentPage, setCurrentPage] = useState(0);
 
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -2492,7 +2641,9 @@ function InCallWorkspace({
   const [showRenameModal, setShowRenameModal] = useState(false);
   const [isTranscriptOpen, setIsTranscriptOpen] = useState(false);
   const [showEncryptionModal, setShowEncryptionModal] = useState(false);
-  const [dismissedVideoTip, setDismissedVideoTip] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [mediaPermissionError, setMediaPermissionError] = useState('');
+  const hasAutoPublishedRef = useRef(false);
 
   // Hook Rekam Audio Rapat Hemat Ukuran File (MediaRecorder Audio Only 28 kbps)
   const audioRecorder = useMeetingAudioRecorder({ roomName, room });
@@ -2566,31 +2717,81 @@ function InCallWorkspace({
     localGps?.location,
   ]);
 
-  // Sinkronisasi Mode Audio-Only Multi-User vs Mode Video Penuh
+  // Mode Video Aktif Default: Otomatis publish kamera & mic begitu masuk room
+  const enableCameraAndMic = useCallback(async () => {
+    if (!localParticipant) return;
+    setMediaPermissionError('');
+    const errors = [];
+    try {
+      await localParticipant.setCameraEnabled(true);
+    } catch (err) {
+      console.warn('Gagal mengaktifkan kamera:', err);
+      errors.push('kamera');
+    }
+    try {
+      await localParticipant.setMicrophoneEnabled(true);
+    } catch (err) {
+      console.warn('Gagal mengaktifkan mikrofon:', err);
+      errors.push('mikrofon');
+    }
+    if (errors.length > 0) {
+      setMediaPermissionError(
+        `Izin ${errors.join(' & ')} belum diberikan atau perangkat tidak tersedia. Izinkan akses lalu tekan "Aktifkan Ulang".`
+      );
+    }
+  }, [localParticipant]);
+
+  useEffect(() => {
+    if (connectionState !== ConnectionState.Connected || !localParticipant) return;
+    if (hasAutoPublishedRef.current) return;
+    hasAutoPublishedRef.current = true;
+    enableCameraAndMic();
+  }, [connectionState, localParticipant, enableCameraAndMic]);
+
+  // Pastikan seluruh track video remote selalu di-subscribe agar video langsung muncul
   useEffect(() => {
     if (!room) return;
     try {
-      room.localParticipant?.setCameraEnabled(!lowBandwidthMode);
       room.remoteParticipants?.forEach((p) => {
         p.videoTrackPublications?.forEach((pub) => {
-          // Hanya matikan/berhenti langganan video kamera; biarkan ScreenShare tetap tersedia
-          if (pub.source !== Track.Source.ScreenShare) {
-            if (typeof pub.setSubscribed === 'function') {
-              pub.setSubscribed(!lowBandwidthMode);
-            }
-            if (typeof pub.setEnabled === 'function') {
-              pub.setEnabled(!lowBandwidthMode);
-            }
+          if (typeof pub.setSubscribed === 'function' && !pub.isSubscribed) {
+            pub.setSubscribed(true);
           }
         });
       });
     } catch (err) {
-      console.warn('Gagal mengatur mode hemat bandwidth:', err);
+      console.warn('Gagal memastikan subscription video remote:', err);
     }
-    if (!lowBandwidthMode) {
-      setDismissedVideoTip(false);
+  }, [room, participants.length]);
+
+  const handleToggleMic = useCallback(async () => {
+    if (!localParticipant) return;
+    try {
+      await localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled);
+      setMediaPermissionError('');
+    } catch (err) {
+      setMediaPermissionError(err?.message || 'Tidak dapat mengakses mikrofon.');
     }
-  }, [room, lowBandwidthMode, participants.length]);
+  }, [localParticipant, isMicrophoneEnabled]);
+
+  const handleToggleCam = useCallback(async () => {
+    if (!localParticipant) return;
+    try {
+      await localParticipant.setCameraEnabled(!isCameraEnabled);
+      setMediaPermissionError('');
+    } catch (err) {
+      setMediaPermissionError(err?.message || 'Tidak dapat mengakses kamera.');
+    }
+  }, [localParticipant, isCameraEnabled]);
+
+  const handleToggleScreenShare = useCallback(async () => {
+    if (!localParticipant) return;
+    try {
+      await localParticipant.setScreenShareEnabled(!isScreenShareEnabled);
+    } catch (err) {
+      console.warn('Share screen dibatalkan atau gagal:', err);
+    }
+  }, [localParticipant, isScreenShareEnabled]);
 
   /**
    * ============================================================================
@@ -2687,6 +2888,32 @@ function InCallWorkspace({
     const startIndex = currentPage * MAX_TILES_PER_PAGE;
     return sortedGridItems.slice(startIndex, startIndex + MAX_TILES_PER_PAGE);
   }, [sortedGridItems, currentPage]);
+
+  // Tentukan item utama (Zoom Speaker / Pinned View) dan strip thumbnail lainnya
+  const mainStageItem = useMemo(() => {
+    if (sortedGridItems.length === 0) return null;
+    if (pinnedKey) {
+      const foundPinned = sortedGridItems.find((item) => item.key === pinnedKey);
+      if (foundPinned) return foundPinned;
+    }
+    // Prioritas 1: ScreenShare aktif
+    const screenItem = sortedGridItems.find((i) => i.trackRef?.source === Track.Source.ScreenShare);
+    if (screenItem) return screenItem;
+    // Prioritas 2: Active speaker remote
+    const speakingRemote = sortedGridItems.find(
+      (i) => !i.participant?.isLocal && i.participant?.isSpeaking
+    );
+    if (speakingRemote) return speakingRemote;
+    // Prioritas 3: Peserta remote pertama (seperti Zoom, tampilkan lawan bicara besar)
+    const firstRemote = sortedGridItems.find((i) => !i.participant?.isLocal);
+    if (firstRemote) return firstRemote;
+    return sortedGridItems[0];
+  }, [sortedGridItems, pinnedKey]);
+
+  const stripItems = useMemo(() => {
+    if (!mainStageItem) return [];
+    return sortedGridItems.filter((item) => item.key !== mainStageItem.key);
+  }, [sortedGridItems, mainStageItem]);
 
   /**
    * ============================================================================
@@ -2821,15 +3048,14 @@ function InCallWorkspace({
   ]);
 
   return (
-    <div className="flex flex-col h-[100dvh] w-full overflow-hidden">
-      {/* Renderer Audio Seluruh Peserta */}
+    <div className="flex flex-col h-[100dvh] w-full overflow-hidden bg-slate-950">
+      {/* Renderer Audio Seluruh Peserta (remote saja, lokal tidak echo) */}
       <RoomAudioRenderer />
 
-      {/* 1. HEADER ATAS */}
+      {/* 1. HEADER ATAS RINGKAS (TANPA AUDIO ONLY) */}
       <LiveKitHeaderHUD
         roomName={roomName}
         participantName={participantName}
-        lowBandwidthMode={lowBandwidthMode}
         localGps={localGps}
         onOpenQrModal={onOpenQrModal}
         onShareVtcLink={onShareVtcLink}
@@ -2840,92 +3066,165 @@ function InCallWorkspace({
         onOpenEncryptionModal={() => setShowEncryptionModal(true)}
       />
 
-      {/* Peringatan Kinerja/Suhu Perangkat Saat Mode Video Penuh Aktif */}
-      {!lowBandwidthMode && !dismissedVideoTip && (isMobileDevice || participants.length > 4) && (
-        <div className="shrink-0 bg-amber-950/90 border-b border-amber-400/50 px-3 py-1.5 flex items-center justify-between gap-2 text-[10px] sm:text-xs text-amber-200 z-20">
+      {/* Banner Retry Izin Kamera / Mikrofon bila diblokir */}
+      {mediaPermissionError && (
+        <div className="shrink-0 bg-amber-950/90 border-b border-amber-400/50 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-xs text-amber-200 z-20">
           <div className="flex items-center gap-1.5 min-w-0">
             <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-            <span className="leading-snug">
-              Mode Video Penuh aktif ({participants.length} peserta). Tampilan dibatasi 4 tile/halaman agar HP/tablet tetap dingin. Gunakan <strong>AUDIO ONLY</strong> untuk rapat besar yang lebih stabil.
-            </span>
+            <span className="leading-snug">{mediaPermissionError}</span>
           </div>
-          <button
-            type="button"
-            onClick={() => setDismissedVideoTip(true)}
-            className="p-1 rounded text-amber-300 hover:bg-amber-900/60 shrink-0 cursor-pointer"
-            title="Tutup info"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={enableCameraAndMic}
+              className="px-2.5 py-1 rounded-md bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-[10px] uppercase cursor-pointer"
+            >
+              Aktifkan Ulang
+            </button>
+            <button
+              type="button"
+              onClick={() => setMediaPermissionError('')}
+              className="p-1 rounded text-amber-300 hover:bg-amber-900/60 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       )}
 
-      {/* 2. AREA TENGAH: SMART GRID 4 KOTAK/HAL (KAPASITAS ROOM TIDAK DIKUNCI) */}
-      <div className="flex-1 min-h-0 w-full relative overflow-hidden bg-slate-900 p-1.5 sm:p-2.5">
-        <div
-          className={`tactical-smart-grid grid gap-1.5 sm:gap-2.5 h-full w-full overflow-y-auto ${
-            visibleGridItems.length <= 1 ? 'grid-cols-1' : 'grid-cols-2'
-          }`}
-        >
-          {visibleGridItems.map((item) => (
-            <CustomParticipantTile
-              key={item.key}
-              trackRef={item.trackRef}
-              participant={item.participant}
-              localGps={localGps}
-              localCallsign={participantName}
-            />
-          ))}
-        </div>
-
-        {/* TOMBOL PANAH TRANSPARAN PAGINATION (NEXT / PREV PAGE) JIKA TILE > 4 */}
-        {sortedGridItems.length > MAX_TILES_PER_PAGE && (
-          <>
+      {/* 2. AREA TENGAH: TATA LETAK ALA ZOOM (MAIN STAGE + STRIP THUMBNAIL / GALLERY) */}
+      <div className="flex-1 min-h-0 w-full relative overflow-hidden bg-slate-950 flex flex-col p-1.5 sm:p-2 gap-1.5">
+        {/* Tombol Switch Speaker / Gallery View ala Zoom */}
+        {sortedGridItems.length > 1 && (
+          <div className="absolute top-2.5 right-2.5 z-25 flex items-center gap-1">
             <button
               type="button"
-              onClick={() => setCurrentPage((prev) => Math.max(0, prev - 1))}
-              disabled={currentPage === 0}
-              className="absolute left-2 top-1/2 -translate-y-1/2 z-20 p-2 sm:p-3 rounded-full bg-slate-950/65 hover:bg-slate-900/85 disabled:opacity-25 backdrop-blur-sm border border-sky-300/45 text-sky-200 shadow-lg transition-all cursor-pointer disabled:cursor-not-allowed"
-              title="Halaman Peserta Sebelumnya (Prev Page)"
+              onClick={() => setViewMode((m) => (m === 'speaker' ? 'gallery' : 'speaker'))}
+              className="min-h-[30px] px-2 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-sky-300/35 text-sky-200 text-[10px] font-bold uppercase flex items-center gap-1 backdrop-blur-sm cursor-pointer shadow"
+              title={viewMode === 'speaker' ? 'Beralih ke Tampilan Grid' : 'Beralih ke Tampilan Speaker (Zoom)'}
             >
-              <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6 text-cyan-300" />
+              {viewMode === 'speaker' ? (
+                <>
+                  <LayoutGrid className="w-3.5 h-3.5 text-cyan-300" />
+                  <span className="hidden sm:inline">GRID</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-3.5 h-3.5 text-cyan-300" />
+                  <span className="hidden sm:inline">SPEAKER</span>
+                </>
+              )}
             </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                setCurrentPage((prev) => Math.min(totalPages - 1, prev + 1))
-              }
-              disabled={currentPage >= totalPages - 1}
-              className="absolute right-2 top-1/2 -translate-y-1/2 z-20 p-2 sm:p-3 rounded-full bg-slate-950/65 hover:bg-slate-900/85 disabled:opacity-25 backdrop-blur-sm border border-sky-300/45 text-sky-200 shadow-lg transition-all cursor-pointer disabled:cursor-not-allowed"
-              title="Halaman Peserta Berikutnya (Next Page)"
-            >
-              <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6 text-cyan-300" />
-            </button>
-
-            <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-slate-950/75 backdrop-blur-sm border border-sky-300/40 text-[10px] font-mono font-bold text-cyan-300 tracking-wider uppercase whitespace-nowrap">
-              HAL {currentPage + 1}/{totalPages} · {participants.length} PESERTA
-            </div>
-          </>
+          </div>
         )}
 
-        {/* Watermark Taktis di Belakang */}
-        <div className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between p-3 overflow-hidden">
-          <div className="flex items-start justify-end">
-            <div className="text-[9px] sm:text-[10px] font-bold tracking-widest text-sky-300/75 uppercase drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
-              CONFIDENTIAL - DISKOMLEKAU · {roomName}
-            </div>
-          </div>
+        {viewMode === 'speaker' ? (
+          <>
+            {/* Filmstrip Peserta Kecil di Atas (hanya muncul bila peserta >= 2 / ada ScreenShare) */}
+            {stripItems.length > 0 && (
+              <div className="shrink-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 pr-16">
+                {stripItems.map((item) => (
+                  <div
+                    key={item.key}
+                    className="shrink-0 w-28 sm:w-36 md:w-44 aspect-video"
+                  >
+                    <CustomParticipantTile
+                      trackRef={item.trackRef}
+                      participant={item.participant}
+                      localGps={localGps}
+                      localCallsign={participantName}
+                      compact={true}
+                      isPinned={pinnedKey === item.key}
+                      mirrorLocal={cameraFacingMode === 'user'}
+                      onTogglePin={() =>
+                        setPinnedKey((prev) => (prev === item.key ? '' : item.key))
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
 
-          <div className="flex items-center justify-center my-auto">
-            <div className="text-center opacity-10 select-none">
-              <p className="text-sm sm:text-xl md:text-2xl font-extrabold tracking-[0.28em] text-sky-300 uppercase">
-                CONFIDENTIAL - DISKOMLEKAU
-              </p>
+            {/* Video Utama Besar di Tengah (Active Speaker / Pinned / ScreenShare) */}
+            <div className="flex-1 min-h-0 w-full relative">
+              {mainStageItem && (
+                <CustomParticipantTile
+                  key={mainStageItem.key}
+                  trackRef={mainStageItem.trackRef}
+                  participant={mainStageItem.participant}
+                  localGps={localGps}
+                  localCallsign={participantName}
+                  isMainStage={true}
+                  isPinned={pinnedKey === mainStageItem.key}
+                  mirrorLocal={cameraFacingMode === 'user'}
+                  onTogglePin={() =>
+                    setPinnedKey((prev) =>
+                      prev === mainStageItem.key ? '' : mainStageItem.key
+                    )
+                  }
+                />
+              )}
             </div>
-          </div>
+          </>
+        ) : (
+          <div className="flex-1 min-h-0 w-full relative">
+            <div
+              className={`grid gap-1.5 sm:gap-2 h-full w-full ${
+                visibleGridItems.length <= 1 ? 'grid-cols-1' : 'grid-cols-2'
+              }`}
+            >
+              {visibleGridItems.map((item) => (
+                <CustomParticipantTile
+                  key={item.key}
+                  trackRef={item.trackRef}
+                  participant={item.participant}
+                  localGps={localGps}
+                  localCallsign={participantName}
+                  isPinned={pinnedKey === item.key}
+                  mirrorLocal={cameraFacingMode === 'user'}
+                  onTogglePin={() => {
+                    setPinnedKey(item.key);
+                    setViewMode('speaker');
+                  }}
+                />
+              ))}
+            </div>
 
-          <div />
+            {sortedGridItems.length > MAX_TILES_PER_PAGE && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((prev) => Math.max(0, prev - 1))}
+                  disabled={currentPage === 0}
+                  className="absolute left-2 top-1/2 -translate-y-1/2 z-20 p-2 rounded-full bg-slate-950/70 hover:bg-slate-900 disabled:opacity-25 border border-sky-300/45 text-sky-200 cursor-pointer"
+                  title="Halaman Sebelumnya"
+                >
+                  <ChevronLeft className="w-5 h-5 text-cyan-300" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCurrentPage((prev) => Math.min(totalPages - 1, prev + 1))
+                  }
+                  disabled={currentPage >= totalPages - 1}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 z-20 p-2 rounded-full bg-slate-950/70 hover:bg-slate-900 disabled:opacity-25 border border-sky-300/45 text-sky-200 cursor-pointer"
+                  title="Halaman Berikutnya"
+                >
+                  <ChevronRight className="w-5 h-5 text-cyan-300" />
+                </button>
+                <div className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20 px-2.5 py-0.5 rounded-full bg-slate-950/75 border border-sky-300/40 text-[10px] font-mono font-bold text-cyan-300">
+                  HAL {currentPage + 1}/{totalPages}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Watermark Taktis Halus */}
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center overflow-hidden">
+          <p className="text-sm sm:text-xl md:text-2xl font-extrabold tracking-[0.28em] text-sky-300 opacity-[0.06] uppercase select-none">
+            CONFIDENTIAL - DISKOMLEKAU
+          </p>
         </div>
 
         <RealTimeChatOverlay
@@ -2937,7 +3236,6 @@ function InCallWorkspace({
           onOpenEncryptionModal={() => setShowEncryptionModal(true)}
         />
 
-        {/* DRAWER / MODAL TRANSKRIPSI SUARA REAL-TIME (VOICE-TO-TEXT id-ID) */}
         <VoiceToTextDrawer
           isOpen={isTranscriptOpen}
           onClose={() => setIsTranscriptOpen(false)}
@@ -2946,9 +3244,91 @@ function InCallWorkspace({
           encryptionPassphrase={encryptionPassphrase}
           onOpenEncryptionModal={() => setShowEncryptionModal(true)}
         />
+
+        {/* Menu Lainnya (Popover) agar bottom bar tetap 1 baris bersih gaya Zoom */}
+        {showMoreMenu && (
+          <>
+            <div
+              className="absolute inset-0 z-30"
+              onClick={() => setShowMoreMenu(false)}
+            />
+            <div className="absolute bottom-2 right-2 z-40 w-60 bg-slate-900/98 backdrop-blur-md border border-sky-300/40 rounded-2xl shadow-2xl p-2 space-y-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMoreMenu(false);
+                  setShowParticipantsModal(true);
+                }}
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl hover:bg-slate-800 text-sky-100 text-xs font-bold flex items-center gap-2.5 cursor-pointer"
+              >
+                <Users className="w-4 h-4 text-sky-300 shrink-0" />
+                <span>Daftar Peserta ({participants.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMoreMenu(false);
+                  handlePromptChangeName();
+                }}
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl hover:bg-slate-800 text-sky-100 text-xs font-bold flex items-center gap-2.5 cursor-pointer"
+              >
+                <Edit3 className="w-4 h-4 text-cyan-300 shrink-0" />
+                <span>Ubah Callsign / Nama</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMoreMenu(false);
+                  setShowEncryptionModal(true);
+                }}
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl hover:bg-slate-800 text-sky-100 text-xs font-bold flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  {encryptionActive ? (
+                    <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0" />
+                  ) : (
+                    <Lock className="w-4 h-4 text-sky-300 shrink-0" />
+                  )}
+                  <span>Enkripsi Data/File</span>
+                </span>
+                <span
+                  className={`text-[9px] px-1.5 py-0.5 rounded font-mono ${
+                    encryptionActive
+                      ? 'bg-emerald-950 text-emerald-300 border border-emerald-400/50'
+                      : 'bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {encryptionActive ? 'ON' : 'OFF'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMoreMenu(false);
+                  onShareVtcLink?.();
+                }}
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl hover:bg-slate-800 text-sky-100 text-xs font-bold flex items-center gap-2.5 cursor-pointer"
+              >
+                <Share2 className="w-4 h-4 text-cyan-300 shrink-0" />
+                <span>{shareLinkStatus || 'Share Link VTC'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMoreMenu(false);
+                  onOpenQrModal?.();
+                }}
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl hover:bg-slate-800 text-sky-100 text-xs font-bold flex items-center gap-2.5 cursor-pointer"
+              >
+                <QrCode className="w-4 h-4 text-sky-300 shrink-0" />
+                <span>QR Undangan</span>
+              </button>
+            </div>
+          </>
+        )}
       </div>
 
-      {/* Modal Fullscreen (z-50) di luar wrapper tengah agar rapi */}
+      {/* Modal Fullscreen (z-50) */}
       <RealTimeParticipantsModal
         isOpen={showParticipantsModal}
         onClose={() => setShowParticipantsModal(false)}
@@ -2971,7 +3351,6 @@ function InCallWorkspace({
         onSavePassphrase={onChangeEncryptionPassphrase}
       />
 
-      {/* MODAL HASIL REKAMAN AUDIO RAPAT (SIMPAN/UNDUH BERKAS AUDIO HEMAT UKURAN) */}
       <AudioRecordingResultModal
         isOpen={audioRecorder.showResultModal}
         onClose={audioRecorder.dismissResultModal}
@@ -2980,60 +3359,111 @@ function InCallWorkspace({
         onOpenEncryptionModal={() => setShowEncryptionModal(true)}
       />
 
-      {/* MODAL PENANGANAN KENDALA REKAM AUDIO / IZIN MIKROFON DITOLAK */}
       <AudioRecorderErrorModal
         isOpen={Boolean(audioRecorder.recorderError)}
         onClose={() => audioRecorder.setRecorderError(null)}
         errorMessage={audioRecorder.recorderError}
       />
 
-      {/* 3. CUSTOM CONTROL BAR RESPONSIF (FLEX-WRAP/GRID TANPA TERPOTONG & SAFE AREA) */}
-      <div className="shrink-0 bg-blue-950/95 border-t border-sky-300/35 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:px-3 z-40">
-        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:flex lg:flex-wrap lg:items-center lg:justify-center gap-1.5 sm:gap-2 w-full">
-          {/* TOMBOL MIC ON/OFF */}
-          <TrackToggle
-            source={Track.Source.Microphone}
-            showIcon={true}
-            className="min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 !px-2 !py-1.5 !rounded-lg !border !border-sky-300/45 !bg-slate-900 hover:!bg-slate-800 !text-sky-200 !text-[10px] sm:!text-xs !font-bold !tracking-wide !uppercase transition-all cursor-pointer"
+      {/* 3. FLOATING BOTTOM CONTROL BAR GAYA ZOOM (1 BARIS RAPI & SAFE AREA) */}
+      <div className="shrink-0 bg-slate-950 px-1.5 sm:px-3 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex justify-center z-40">
+        <div className="w-full max-w-2xl md:w-auto flex items-center justify-between md:justify-center gap-0.5 sm:gap-1.5 bg-slate-900/95 backdrop-blur-md border border-sky-300/25 rounded-2xl px-1.5 sm:px-3 py-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.65)]">
+          {/* MIC */}
+          <button
+            type="button"
+            onClick={handleToggleMic}
+            className={`flex-1 md:flex-none md:min-w-[60px] min-h-[48px] px-1 sm:px-2.5 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9px] sm:text-[10px] font-bold transition-colors cursor-pointer ${
+              isMicrophoneEnabled
+                ? 'text-slate-100 hover:bg-slate-800'
+                : 'text-red-300 bg-red-950/60 hover:bg-red-900/70'
+            }`}
+            title={isMicrophoneEnabled ? 'Matikan Mikrofon' : 'Nyalakan Mikrofon'}
           >
-            <span>MIC</span>
-          </TrackToggle>
+            {isMicrophoneEnabled ? (
+              <Mic className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+            ) : (
+              <MicOff className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-red-400" />
+            )}
+            <span className="leading-none truncate max-w-full">Mic</span>
+          </button>
 
-          {/* TOMBOL KAMERA ON/OFF */}
-          <TrackToggle
-            source={Track.Source.Camera}
-            showIcon={true}
-            className="min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 !px-2 !py-1.5 !rounded-lg !border !border-sky-300/45 !bg-slate-900 hover:!bg-slate-800 !text-sky-200 !text-[10px] sm:!text-xs !font-bold !tracking-wide !uppercase transition-all cursor-pointer"
+          {/* CAM */}
+          <button
+            type="button"
+            onClick={handleToggleCam}
+            className={`flex-1 md:flex-none md:min-w-[60px] min-h-[48px] px-1 sm:px-2.5 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9px] sm:text-[10px] font-bold transition-colors cursor-pointer ${
+              isCameraEnabled
+                ? 'text-slate-100 hover:bg-slate-800'
+                : 'text-red-300 bg-red-950/60 hover:bg-red-900/70'
+            }`}
+            title={isCameraEnabled ? 'Matikan Kamera' : 'Nyalakan Kamera'}
           >
-            <span>CAM</span>
-          </TrackToggle>
+            {isCameraEnabled ? (
+              <Video className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+            ) : (
+              <VideoOff className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-red-400" />
+            )}
+            <span className="leading-none truncate max-w-full">Cam</span>
+          </button>
 
-          {/* DOKTRIN 5: TOMBOL SWITCH CAMERA (PINDAH KAMERA DEPAN / BELAKANG) */}
+          {/* FLIP */}
           <button
             type="button"
             onClick={handleSwitchCamera}
             disabled={isSwitchingCamera}
-            className="min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-cyan-300/50 bg-slate-900 hover:bg-slate-800 text-cyan-300 text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer disabled:opacity-50"
-            title="Switch Camera (Pindah Kamera Depan / Belakang)"
+            className="flex-1 md:flex-none md:min-w-[60px] min-h-[48px] px-1 sm:px-2.5 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9px] sm:text-[10px] font-bold text-slate-100 hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer"
+            title="Pindah Kamera Depan / Belakang"
           >
             <SwitchCamera
-              className={`w-4 h-4 shrink-0 ${isSwitchingCamera ? 'animate-spin' : ''}`}
+              className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-cyan-300 ${
+                isSwitchingCamera ? 'animate-spin' : ''
+              }`}
             />
-            <span className="truncate">FLIP</span>
+            <span className="leading-none truncate max-w-full">Flip</span>
           </button>
 
-          {/* DOKTRIN 5: SEMBUNYIKAN SHARE SCREEN DI MOBILE, TAMPILKAN HANYA DI DESKTOP */}
+          {/* SHARE SCREEN (Desktop saja) */}
           {!isMobileDevice && (
-            <TrackToggle
-              source={Track.Source.ScreenShare}
-              showIcon={true}
-              className="lk-custom-screenshare-toggle min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1.5 !px-2.5 !py-1.5 !rounded-lg !border !border-sky-300/45 !bg-slate-900 hover:!bg-slate-800 !text-sky-300 !text-[10px] sm:!text-xs !font-bold !tracking-wide !uppercase transition-all cursor-pointer"
+            <button
+              type="button"
+              onClick={handleToggleScreenShare}
+              className={`md:min-w-[64px] min-h-[48px] px-2.5 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition-colors cursor-pointer ${
+                isScreenShareEnabled
+                  ? 'bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30'
+                  : 'text-emerald-300 hover:bg-slate-800'
+              }`}
+              title="Bagikan Layar"
             >
-              <span>SCREEN</span>
-            </TrackToggle>
+              <MonitorUp className="w-5 h-5 shrink-0" />
+              <span className="leading-none">Share</span>
+            </button>
           )}
 
-          {/* TOMBOL REKAM AUDIO RAPAT (AUDIO ONLY - HEMAT UKURAN FILE: 28 KBPS OPUS) */}
+          {/* CHAT */}
+          <button
+            type="button"
+            onClick={() => {
+              setIsTranscriptOpen(false);
+              setShowMoreMenu(false);
+              setIsChatOpen((prev) => !prev);
+            }}
+            className={`relative flex-1 md:flex-none md:min-w-[60px] min-h-[48px] px-1 sm:px-2.5 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9px] sm:text-[10px] font-bold transition-colors cursor-pointer ${
+              isChatOpen
+                ? 'bg-sky-400/20 text-sky-200'
+                : 'text-slate-100 hover:bg-slate-800'
+            }`}
+            title="Chat Korespondensi Real-Time"
+          >
+            <MessageSquare className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+            <span className="leading-none truncate max-w-full">Chat</span>
+            {unreadChatCount > 0 && !isChatOpen && (
+              <span className="absolute top-0.5 right-1 px-1 rounded-full bg-cyan-300 text-slate-950 text-[8px] font-extrabold leading-tight">
+                {unreadChatCount}
+              </span>
+            )}
+          </button>
+
+          {/* REKAM AUDIO */}
           <button
             type="button"
             onClick={
@@ -3041,146 +3471,74 @@ function InCallWorkspace({
                 ? audioRecorder.stopRecording
                 : audioRecorder.startRecording
             }
-            className={`min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer ${
+            className={`flex-1 md:flex-none md:min-w-[64px] min-h-[48px] px-1 sm:px-2.5 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9px] sm:text-[10px] font-bold transition-colors cursor-pointer ${
               audioRecorder.isRecording
-                ? 'bg-red-600 hover:bg-red-500 text-white border-red-400 shadow-[0_0_18px_rgba(239,68,68,0.7)] animate-pulse'
-                : 'bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-300 border-emerald-500/50'
+                ? 'bg-red-600/85 text-white animate-pulse'
+                : 'text-emerald-300 hover:bg-slate-800'
             }`}
             title={
               audioRecorder.isRecording
-                ? 'Hentikan Perekaman Audio & Simpan Berkas'
-                : 'Mulai Rekam Audio Rapat (Hemat Ukuran File, 28 kbps Opus, Audio Only)'
+                ? 'Hentikan & Simpan Rekaman Audio'
+                : 'Rekam Audio Rapat (Hemat Ukuran File)'
             }
           >
             {audioRecorder.isRecording ? (
-              <>
-                <Square className="w-3.5 h-3.5 fill-current shrink-0" />
-                <span className="truncate">STOP {audioRecorder.durationText}</span>
-              </>
+              <Square className="w-4 h-4 sm:w-5 sm:h-5 fill-current shrink-0" />
             ) : (
-              <>
-                <Mic className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span className="truncate">REKAM AUDIO</span>
-              </>
+              <Disc className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
             )}
+            <span className="leading-none truncate max-w-full">
+              {audioRecorder.isRecording ? audioRecorder.durationText : 'Rekam'}
+            </span>
           </button>
 
-          {/* TOMBOL VOICE-TO-TEXT (TRANSKRIPSI UCAPAN id-ID) */}
+          {/* VTT (Voice-to-Text id-ID) */}
           <button
             type="button"
             onClick={() => {
               setIsChatOpen(false);
+              setShowMoreMenu(false);
               setIsTranscriptOpen((prev) => !prev);
             }}
-            className={`relative min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer ${
+            className={`relative flex-1 md:flex-none md:min-w-[60px] min-h-[48px] px-1 sm:px-2.5 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9px] sm:text-[10px] font-bold transition-colors cursor-pointer ${
               isTranscriptOpen || voiceToText.isListening
-                ? 'bg-cyan-400/25 text-cyan-200 border-cyan-300/70 shadow-[0_0_16px_rgba(34,211,238,0.4)]'
-                : 'bg-slate-900 hover:bg-slate-800 text-sky-200 border-sky-300/45'
+                ? 'bg-cyan-400/20 text-cyan-200'
+                : 'text-slate-100 hover:bg-slate-800'
             }`}
-            title="Panel Voice-to-Text Transkripsi Percakapan Bahasa Indonesia (id-ID)"
+            title="Transkripsi Suara (id-ID)"
           >
-            <FileText className="w-4 h-4 text-cyan-300 shrink-0" />
-            <span className="truncate">VTT</span>
+            <FileText className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-cyan-300" />
+            <span className="leading-none truncate max-w-full">VTT</span>
             {voiceToText.isListening && (
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping shrink-0" />
-            )}
-            {voiceToText.transcriptList.length > 0 && !isTranscriptOpen && (
-              <span className="px-1.5 rounded-full bg-cyan-300 text-slate-950 text-[10px] font-extrabold">
-                {voiceToText.transcriptList.length}
-              </span>
+              <span className="absolute top-1 right-1.5 w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
             )}
           </button>
 
-          {/* TOMBOL CHAT REAL-TIME */}
+          {/* MORE MENU (Peserta, Nama, Enkripsi, Share, QR) */}
           <button
             type="button"
-            onClick={() => {
-              setIsTranscriptOpen(false);
-              setIsChatOpen((prev) => !prev);
-            }}
-            className={`relative min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer ${
-              isChatOpen
-                ? 'bg-sky-300 text-slate-950 border-sky-200 shadow-[0_0_16px_rgba(125,211,252,0.45)]'
-                : 'bg-slate-900 hover:bg-slate-800 text-sky-300 border-sky-300/45'
+            onClick={() => setShowMoreMenu((prev) => !prev)}
+            className={`relative flex-1 md:flex-none md:min-w-[56px] min-h-[48px] px-1 sm:px-2 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9px] sm:text-[10px] font-bold transition-colors cursor-pointer ${
+              showMoreMenu ? 'bg-slate-700 text-white' : 'text-slate-200 hover:bg-slate-800'
             }`}
-            title="Buka Panel Chat Korespondensi Real-Time"
+            title="Menu Lainnya (Peserta, Nama, Enkripsi, Share, QR)"
           >
-            <MessageSquare className="w-4 h-4 shrink-0" />
-            <span className="truncate">CHAT</span>
-            {unreadChatCount > 0 && !isChatOpen && (
-              <span className="px-1.5 rounded-full bg-cyan-300 text-slate-950 text-[10px] font-extrabold">
-                {unreadChatCount}
-              </span>
+            <MoreHorizontal className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+            <span className="leading-none truncate max-w-full">Menu</span>
+            {encryptionActive && (
+              <span className="absolute top-1 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-400" />
             )}
           </button>
 
-          {/* TOMBOL ENKRIPSI DATA/FILE (AES-256-GCM) */}
-          <button
-            type="button"
-            onClick={() => setShowEncryptionModal(true)}
-            className={`min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer ${
-              encryptionActive
-                ? 'bg-emerald-950/85 hover:bg-emerald-900 text-emerald-200 border-emerald-400/70'
-                : 'bg-slate-900 hover:bg-slate-800 text-sky-200 border-sky-300/40'
-            }`}
-            title="Atur Passphrase Enkripsi Sisi Klien AES-256-GCM (Chat & File Ekspor)"
-          >
-            {encryptionActive ? (
-              <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0" />
-            ) : (
-              <Lock className="w-4 h-4 text-sky-300 shrink-0" />
-            )}
-            <span className="truncate">{encryptionActive ? 'ENC ON' : 'ENKRIPSI'}</span>
-          </button>
-
-          {/* TOMBOL MODE AUDIO-ONLY / VIDEO PENUH */}
-          <button
-            type="button"
-            onClick={() => onToggleLowBandwidth(!lowBandwidthMode)}
-            className={`min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer ${
-              lowBandwidthMode
-                ? 'bg-amber-400 text-slate-950 border-amber-200'
-                : 'bg-slate-900 hover:bg-slate-800 text-sky-200 border-sky-300/40'
-            }`}
-            title="Beralih antara Mode Audio Only (Default Multi-User Hemat Data) dan Mode Video Penuh"
-          >
-            {lowBandwidthMode ? (
-              <Zap className="w-4 h-4 shrink-0" />
-            ) : (
-              <ZapOff className="w-4 h-4 text-sky-300 shrink-0" />
-            )}
-            <span className="truncate">{lowBandwidthMode ? 'AUDIO ONLY' : 'VIDEO PENUH'}</span>
-          </button>
-
-          {/* DOKTRIN 4: TOMBOL UBAH SANDI/NAMA DI TENGAH RAPAT */}
-          <button
-            type="button"
-            onClick={handlePromptChangeName}
-            className="min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-sky-300/55 bg-sky-400/15 hover:bg-sky-400/25 text-sky-200 text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-all cursor-pointer"
-            title="Ubah Callsign / Nama Personel Secara Real-Time"
-          >
-            <Edit3 className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-            <span className="truncate">NAMA</span>
-          </button>
-
-          {/* TOMBOL DAFTAR PERSONEL */}
-          <button
-            type="button"
-            onClick={() => setShowParticipantsModal(true)}
-            className="min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-sky-300/40 bg-slate-900 hover:bg-slate-800 text-sky-200 text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-colors cursor-pointer"
-          >
-            <Users className="w-4 h-4 text-sky-300 shrink-0" />
-            <span className="truncate">{participants.length} ORG</span>
-          </button>
-
-          {/* TOMBOL KELUAR RAPAT */}
+          {/* KELUAR (Merah gaya Zoom) */}
           <button
             type="button"
             onClick={onLeave}
-            className="min-h-[42px] w-full lg:w-auto flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg border border-red-400/80 bg-red-600/90 hover:bg-red-500 text-white text-[10px] sm:text-xs font-bold tracking-wide uppercase transition-colors cursor-pointer"
+            className="flex-1 md:flex-none md:min-w-[66px] min-h-[48px] px-2 sm:px-3 py-1 rounded-xl bg-red-600 hover:bg-red-500 text-white flex flex-col items-center justify-center gap-0.5 text-[9px] sm:text-[10px] font-bold transition-colors cursor-pointer shadow-lg ml-0.5"
+            title="Keluar Rapat"
           >
-            <PhoneOff className="w-4 h-4 shrink-0" />
-            <span>KELUAR</span>
+            <PhoneOff className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+            <span className="leading-none truncate max-w-full">Keluar</span>
           </button>
         </div>
       </div>
@@ -3248,8 +3606,6 @@ export default function App() {
   const [isDeepLinkJoining, setIsDeepLinkJoining] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Default multi-user: AUDIO ONLY agar hemat bandwidth & perangkat tetap dingin
-  const [lowBandwidthMode, setLowBandwidthMode] = useState(true);
   // Passphrase enkripsi sisi klien AES-256-GCM (khusus Data Channel & file ekspor; hanya di memori)
   const [encryptionPassphrase, setEncryptionPassphrase] = useState('');
   const [showLobbyPassphrase, setShowLobbyPassphrase] = useState(false);
@@ -3550,7 +3906,7 @@ export default function App() {
         appState === 'IN_CALL'
           ? 'h-[100dvh] overflow-hidden'
           : 'min-h-[100dvh] overflow-x-hidden'
-      } ${lowBandwidthMode ? 'low-bandwidth-active' : ''}`}
+      }`}
     >
       {isDeepLinkJoining && appState === 'LOBBY' && (
         <div className="flex-1 flex flex-col items-center justify-center p-6 bg-blue-950 text-center">
@@ -3757,29 +4113,11 @@ export default function App() {
                     </span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setLowBandwidthMode(!lowBandwidthMode)}
-                    className={`min-h-[38px] text-[10px] px-2.5 py-1.5 rounded-lg border font-bold tracking-wider uppercase cursor-pointer ${
-                      lowBandwidthMode
-                        ? 'bg-amber-400/20 border-amber-300 text-amber-300'
-                        : 'bg-blue-950/70 border-sky-300/35 text-sky-200 hover:border-cyan-300'
-                    }`}
-                  >
-                    {lowBandwidthMode
-                      ? '✓ AUDIO ONLY (DEFAULT MULTI-USER)'
-                      : 'MODE VIDEO PENUH'}
-                  </button>
+                  <span className="inline-flex items-center gap-1.5 text-[10px] px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-400/40 text-sky-200 font-bold uppercase tracking-wider">
+                    <Video className="w-3.5 h-3.5 text-cyan-300" />
+                    <span>MODE VIDEO AKTIF</span>
+                  </span>
                 </div>
-
-                {!lowBandwidthMode && (
-                  <div className="p-2.5 rounded-lg bg-amber-950/55 border border-amber-400/40 text-[11px] text-amber-200 flex items-start gap-2">
-                    <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
-                    <span>
-                      Mode Video Penuh dapat membuat HP/tablet cepat panas atau lag pada rapat banyak peserta. Grid otomatis menampilkan 4 tile per halaman.
-                    </span>
-                  </div>
-                )}
 
                 {/* Input Opsional Passphrase AES-256-GCM (Data Channel & File Ekspor) */}
                 <div className="p-3 rounded-xl bg-emerald-950/25 border border-emerald-400/30 space-y-1.5">
@@ -3914,7 +4252,7 @@ export default function App() {
 
       {appState === 'IN_CALL' && token && serverUrl && (
         <LiveKitRoom
-          video={!lowBandwidthMode}
+          video={true}
           audio={true}
           token={token}
           serverUrl={serverUrl}
@@ -3931,9 +4269,7 @@ export default function App() {
             roomName={roomName}
             participantName={participantName}
             onUpdateParticipantName={setParticipantName}
-            lowBandwidthMode={lowBandwidthMode}
             localGps={localGps}
-            onToggleLowBandwidth={setLowBandwidthMode}
             onLeave={handleLeaveCall}
             onOpenQrModal={() => setShowQrModal(true)}
             onShareVtcLink={handleShareVtcLink}
