@@ -28,6 +28,16 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - name: Add or sync Capacitor Android
         run: |
           if [ ! -d "android" ]; then
@@ -45,9 +55,15 @@ jobs:
       - name: Grant Gradle execute permission
         run: chmod +x android/gradlew
 
-      - name: Build Debug APK
+      - name: Build Debug APK (with retry on 429)
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: |
+          for i in 1 2 3; do
+            ./gradlew assembleDebug --no-daemon && exit 0
+            echo "Gradle gagal (kemungkinan rate limit 429), coba ulang ke-$i..."
+            sleep 25
+          done
+          exit 1
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
