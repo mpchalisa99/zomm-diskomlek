@@ -129,6 +129,83 @@ function parseParticipantMetadata(participant) {
   return null;
 }
 
+const STORAGE_KEY_WSS_URL = 'vidcomm_livekit_wss_url';
+const STORAGE_KEY_API_BASE_URL = 'vidcomm_api_base_url';
+
+/**
+ * Deteksi apakah aplikasi berjalan sebagai APK native (Capacitor Android/iOS)
+ */
+function isNativeCapacitorApp() {
+  if (typeof window === 'undefined') return false;
+  if (window.Capacitor?.isNativePlatform?.()) return true;
+  const protocol = window.location.protocol || '';
+  return protocol === 'capacitor:' || protocol === 'ionic:' || protocol === 'file:';
+}
+
+/**
+ * Normalisasi base URL backend API (hapus spasi, trailing slash, dan akhiran /api/token)
+ */
+function normalizeApiBaseUrl(rawUrl) {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return '';
+  return trimmed.replace(/\/api\/token\/?$/i, '').replace(/\/+$/, '');
+}
+
+/**
+ * Parse respons fetch() secara aman: cek Content-Type sebelum JSON.parse
+ * agar respons HTML (404 / SPA fallback index.html) tidak melempar SyntaxError JSON.
+ */
+async function readJsonSafely(response, requestUrl) {
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+  const statusLabel = `${response.status}${response.statusText ? ` ${response.statusText}` : ''}`;
+  const rawText = await response.text();
+  const trimmedText = rawText.trim();
+  const looksLikeHtml =
+    contentType.includes('text/html') ||
+    /^<!doctype\s+html/i.test(trimmedText) ||
+    /^<html[\s>]/i.test(trimmedText);
+  const declaresJson =
+    contentType.includes('application/json') || contentType.includes('+json');
+
+  if (!declaresJson || looksLikeHtml) {
+    const kind = looksLikeHtml
+      ? 'HTML (kemungkinan 404 / SPA fallback index.html)'
+      : contentType || 'non-JSON';
+    return {
+      ok: false,
+      isJson: false,
+      data: null,
+      errorMessage: `Server mengembalikan respons ${kind} (HTTP ${statusLabel}) dari URL: ${requestUrl}. Pastikan URL Server Backend API (/api/token) sudah benar atau gunakan input Token LiveKit manual di panel "Konfigurasi WSS LiveKit".`,
+    };
+  }
+
+  if (!trimmedText) {
+    return {
+      ok: false,
+      isJson: false,
+      data: null,
+      errorMessage: `Server mengembalikan respons kosong (HTTP ${statusLabel}) dari URL: ${requestUrl}.`,
+    };
+  }
+
+  try {
+    const data = JSON.parse(trimmedText);
+    return {
+      ok: true,
+      isJson: true,
+      data,
+      errorMessage: '',
+    };
+  } catch {
+    return {
+      ok: false,
+      isJson: false,
+      data: null,
+      errorMessage: `Respons server bukan format JSON valid (HTTP ${statusLabel}) dari URL: ${requestUrl}.`,
+    };
+  }
+}
+
 /**
  * ============================================================================
  * HOOK DETEKSI PERANGKAT MOBILE VS DESKTOP (DOKTRIN 5)
@@ -187,72 +264,74 @@ function useTacticalGpsLocation() {
     }
     lastGeocodeRef.current = { lat, lng };
 
+    const nominatimUrl = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=14&addressdetails=1&accept-language=id`;
     try {
-      const response = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=14&addressdetails=1&accept-language=id`,
-        {
-          headers: { Accept: 'application/json' },
-        }
-      );
+      const response = await fetch(nominatimUrl, {
+        headers: { Accept: 'application/json' },
+      });
 
       if (response.ok) {
-        const data = await response.json();
-        const addr = data?.address || {};
+        const parsed = await readJsonSafely(response, nominatimUrl);
+        if (parsed.isJson && parsed.data) {
+          const addr = parsed.data?.address || {};
 
-        const rawKecamatan =
-          addr.suburb ||
-          addr.city_district ||
-          addr.municipality ||
-          addr.town ||
-          addr.village ||
-          addr.neighbourhood ||
-          '';
-        const rawKotaKab =
-          addr.city ||
-          addr.county ||
-          addr.regency ||
-          addr.state_district ||
-          addr.state ||
-          '';
+          const rawKecamatan =
+            addr.suburb ||
+            addr.city_district ||
+            addr.municipality ||
+            addr.town ||
+            addr.village ||
+            addr.neighbourhood ||
+            '';
+          const rawKotaKab =
+            addr.city ||
+            addr.county ||
+            addr.regency ||
+            addr.state_district ||
+            addr.state ||
+            '';
 
-        const cleanKec = rawKecamatan.replace(/^(Kecamatan|Kec\.)\s+/i, '').trim();
-        const formattedKec = cleanKec ? `Kec. ${cleanKec}` : '';
-        const cleanKota = rawKotaKab.trim();
+          const cleanKec = rawKecamatan.replace(/^(Kecamatan|Kec\.)\s+/i, '').trim();
+          const formattedKec = cleanKec ? `Kec. ${cleanKec}` : '';
+          const cleanKota = rawKotaKab.trim();
 
-        const parts = [formattedKec, cleanKota].filter(Boolean);
-        const uniqueParts = parts.filter((item, index) => parts.indexOf(item) === index);
-        const locationName = uniqueParts.join(', ');
+          const parts = [formattedKec, cleanKota].filter(Boolean);
+          const uniqueParts = parts.filter((item, index) => parts.indexOf(item) === index);
+          const locationName = uniqueParts.join(', ');
 
-        if (locationName) {
-          setGpsState((prev) => ({
-            ...prev,
-            location: locationName,
-          }));
-          return;
+          if (locationName) {
+            setGpsState((prev) => ({
+              ...prev,
+              location: locationName,
+            }));
+            return;
+          }
         }
       }
     } catch {
       // Fallback jika Nominatim sedang sibuk
     }
 
+    const bigDataUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=id`;
     try {
-      const fbRes = await fetch(
-        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=id`
-      );
+      const fbRes = await fetch(bigDataUrl);
       if (fbRes.ok) {
-        const fbData = await fbRes.json();
-        const rawKec = (fbData.locality || '').replace(/^(Kecamatan|Kec\.)\s+/i, '').trim();
-        const formattedKec = rawKec ? `Kec. ${rawKec}` : '';
-        const kota = (fbData.city || fbData.principalSubdivision || '').trim();
-        const parts = [formattedKec, kota].filter(Boolean);
-        const uniqueParts = parts.filter((item, index) => parts.indexOf(item) === index);
-        const locationName = uniqueParts.join(', ');
+        const parsedFb = await readJsonSafely(fbRes, bigDataUrl);
+        if (parsedFb.isJson && parsedFb.data) {
+          const fbData = parsedFb.data;
+          const rawKec = (fbData.locality || '').replace(/^(Kecamatan|Kec\.)\s+/i, '').trim();
+          const formattedKec = rawKec ? `Kec. ${rawKec}` : '';
+          const kota = (fbData.city || fbData.principalSubdivision || '').trim();
+          const parts = [formattedKec, kota].filter(Boolean);
+          const uniqueParts = parts.filter((item, index) => parts.indexOf(item) === index);
+          const locationName = uniqueParts.join(', ');
 
-        if (locationName) {
-          setGpsState((prev) => ({
-            ...prev,
-            location: locationName,
-          }));
+          if (locationName) {
+            setGpsState((prev) => ({
+              ...prev,
+              location: locationName,
+            }));
+          }
         }
       }
     } catch {
@@ -2686,10 +2765,42 @@ export default function App() {
   const [participantName, setParticipantName] = useState(DEFAULT_CALLSIGN);
   const [roomName, setRoomName] = useState(DEFAULT_ROOM_NAME);
   const [sandi, setSandi] = useState(DEFAULT_SANDI);
-  const [customServerUrl, setCustomServerUrl] = useState(
-    import.meta.env.VITE_LIVEKIT_URL || ''
-  );
+  const [customServerUrl, setCustomServerUrl] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const saved = window.localStorage.getItem(STORAGE_KEY_WSS_URL);
+      if (saved) return saved;
+    }
+    return import.meta.env.VITE_LIVEKIT_URL || '';
+  });
+  const [customApiBaseUrl, setCustomApiBaseUrl] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const saved = window.localStorage.getItem(STORAGE_KEY_API_BASE_URL);
+      if (saved) return saved;
+    }
+    return import.meta.env.VITE_API_BASE_URL || '';
+  });
+  const [manualToken, setManualToken] = useState('');
   const [showAdvancedConfig, setShowAdvancedConfig] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const trimmedWss = customServerUrl.trim();
+    if (trimmedWss) {
+      window.localStorage.setItem(STORAGE_KEY_WSS_URL, trimmedWss);
+    } else {
+      window.localStorage.removeItem(STORAGE_KEY_WSS_URL);
+    }
+  }, [customServerUrl]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const normalizedApi = normalizeApiBaseUrl(customApiBaseUrl);
+    if (normalizedApi) {
+      window.localStorage.setItem(STORAGE_KEY_API_BASE_URL, normalizedApi);
+    } else {
+      window.localStorage.removeItem(STORAGE_KEY_API_BASE_URL);
+    }
+  }, [customApiBaseUrl]);
 
   const [token, setToken] = useState('');
   const [serverUrl, setServerUrl] = useState(import.meta.env.VITE_LIVEKIT_URL || '');
@@ -2760,15 +2871,45 @@ export default function App() {
       const finalRoom = String(targetRoom || '').trim();
       const finalCallsign = String(targetCallsign || '').trim();
       const finalSandi = String(targetSandi ?? '').trim();
+      const cleanManualToken = manualToken.trim();
+      const directWssUrl = customServerUrl.trim() || import.meta.env.VITE_LIVEKIT_URL || '';
 
       if (!finalCallsign) {
         setErrorMsg('Callsign / NRP Personel wajib diisi sebelum bergabung.');
         return false;
       }
 
-      if (!finalRoom) {
+      if (!finalRoom && !cleanManualToken) {
         setErrorMsg('Nama Room / Operasi wajib diisi.');
         return false;
+      }
+
+      // Mode Fallback Manual: jika user mengisi Token JWT LiveKit secara manual,
+      // langsung sambungkan ke LiveKit WSS tanpa memanggil endpoint /api/token.
+      if (cleanManualToken) {
+        if (!directWssUrl) {
+          setShowAdvancedConfig(true);
+          setErrorMsg(
+            'Untuk koneksi dengan Token manual, isi juga URL Server WSS LiveKit (contoh: wss://proyek-anda.livekit.cloud).'
+          );
+          return false;
+        }
+
+        if (!/^wss?:\/\//i.test(directWssUrl)) {
+          setShowAdvancedConfig(true);
+          setErrorMsg(
+            `Format URL WSS LiveKit tidak valid: "${directWssUrl}". Gunakan awalan wss:// atau ws://.`
+          );
+          return false;
+        }
+
+        setParticipantName(finalCallsign);
+        setRoomName(finalRoom || DEFAULT_ROOM_NAME);
+        setSandi(finalSandi);
+        setToken(cleanManualToken);
+        setServerUrl(directWssUrl);
+        setAppState('IN_CALL');
+        return true;
       }
 
       if (!finalSandi) {
@@ -2790,12 +2931,43 @@ export default function App() {
         location: localGps?.location || '',
       });
 
+      const resolvedApiBase = normalizeApiBaseUrl(
+        customApiBaseUrl || import.meta.env.VITE_API_BASE_URL || ''
+      );
+      const isNativeApp = isNativeCapacitorApp();
+
+      if (isNativeApp && !resolvedApiBase) {
+        setShowAdvancedConfig(true);
+        setErrorMsg(
+          'APK Android membutuhkan URL penuh Server Backend API Token (contoh: https://server-anda.vercel.app) karena path relatif /api/token tidak tersedia di dalam APK. Isi pada panel "Konfigurasi WSS LiveKit" di atas, atau masukkan URL WSS + Token LiveKit manual.'
+        );
+        return false;
+      }
+
+      if (resolvedApiBase && !/^https?:\/\//i.test(resolvedApiBase)) {
+        setShowAdvancedConfig(true);
+        setErrorMsg(
+          `URL Backend API tidak valid: "${resolvedApiBase}". Gunakan awalan https:// atau http://.`
+        );
+        return false;
+      }
+
+      const tokenEndpointUrl = resolvedApiBase
+        ? `${resolvedApiBase}/api/token`
+        : '/api/token';
+      const displayEndpointUrl =
+        !resolvedApiBase && typeof window !== 'undefined'
+          ? `${window.location.origin}/api/token`
+          : tokenEndpointUrl;
+
       setIsLoading(true);
       try {
-        const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
-        const response = await fetch(`${apiBaseUrl}/api/token`, {
+        const response = await fetch(tokenEndpointUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
           body: JSON.stringify({
             roomName: finalRoom,
             participantName: finalCallsign,
@@ -2806,11 +2978,26 @@ export default function App() {
           }),
         });
 
-        const data = await response.json();
+        const parsed = await readJsonSafely(response, displayEndpointUrl);
+
+        if (!parsed.isJson) {
+          setShowAdvancedConfig(true);
+          throw new Error(parsed.errorMessage);
+        }
+
+        const data = parsed.data || {};
 
         if (!response.ok) {
           throw new Error(
-            data.error || 'Gagal mendapatkan token otentikasi dari endpoint /api/token.'
+            data.error ||
+              data.message ||
+              `Gagal mendapatkan token otentikasi (HTTP ${response.status}) dari ${displayEndpointUrl}.`
+          );
+        }
+
+        if (!data.token) {
+          throw new Error(
+            `Respons JSON dari ${displayEndpointUrl} tidak menyertakan field "token".`
           );
         }
 
@@ -2818,8 +3005,9 @@ export default function App() {
           customServerUrl.trim() || data.serverUrl || import.meta.env.VITE_LIVEKIT_URL || '';
 
         if (!resolvedWssUrl) {
+          setShowAdvancedConfig(true);
           throw new Error(
-            'URL Server LiveKit (WSS) belum dikonfigurasi pada environment server (LIVEKIT_URL / VITE_LIVEKIT_URL).'
+            'URL Server LiveKit (WSS) belum dikonfigurasi pada server maupun di panel "Konfigurasi WSS LiveKit".'
           );
         }
 
@@ -2831,7 +3019,18 @@ export default function App() {
         setAppState('IN_CALL');
         return true;
       } catch (err) {
-        setErrorMsg(err.message || 'Gagal menghubungi endpoint /api/token.');
+        const rawMessage = err instanceof Error ? err.message : '';
+        const isNetworkFail =
+          rawMessage === 'Failed to fetch' ||
+          rawMessage.toLowerCase().includes('networkerror');
+        if (isNetworkFail) {
+          setShowAdvancedConfig(true);
+          setErrorMsg(
+            `Tidak dapat terhubung ke server token: ${displayEndpointUrl}. Periksa koneksi internet, CORS server, atau isi URL Backend API / Token LiveKit manual di panel "Konfigurasi WSS LiveKit".`
+          );
+        } else {
+          setErrorMsg(rawMessage || `Gagal menghubungi endpoint ${displayEndpointUrl}.`);
+        }
         return false;
       } finally {
         setIsLoading(false);
@@ -2840,6 +3039,8 @@ export default function App() {
     },
     [
       customServerUrl,
+      customApiBaseUrl,
+      manualToken,
       localGps?.available,
       localGps?.lat,
       localGps?.lng,
@@ -2848,15 +3049,18 @@ export default function App() {
     ]
   );
 
+  const hasAttemptedDeepLinkRef = useRef(false);
+
   // Deteksi Deep Link Join via URLSearchParams (?room=yes&sandi=yes)
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || hasAttemptedDeepLinkRef.current) return;
     const params = new URLSearchParams(window.location.search);
     const roomFromUrl = params.get('room');
     const sandiFromUrl = params.get('sandi') || params.get('pwd');
     const callsignFromUrl = params.get('callsign');
 
     if (roomFromUrl && sandiFromUrl) {
+      hasAttemptedDeepLinkRef.current = true;
       const autoCallsign = callsignFromUrl
         ? callsignFromUrl.trim()
         : generateRandomCallsign();
@@ -3123,14 +3327,45 @@ export default function App() {
                 </div>
 
                 {showAdvancedConfig && (
-                  <div>
-                    <input
-                      type="text"
-                      value={customServerUrl}
-                      onChange={(e) => setCustomServerUrl(e.target.value)}
-                      placeholder="wss://proyek-anda.livekit.cloud"
-                      className="w-full px-3 py-2 text-xs bg-blue-950/90 border border-sky-300/40 rounded-lg text-sky-200 placeholder-slate-500 focus:outline-none focus:border-cyan-300"
-                    />
+                  <div className="space-y-2.5 p-3 rounded-xl bg-blue-950/60 border border-sky-300/30">
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-sky-300 mb-1">
+                        URL Server WSS LiveKit
+                      </label>
+                      <input
+                        type="text"
+                        value={customServerUrl}
+                        onChange={(e) => setCustomServerUrl(e.target.value)}
+                        placeholder="wss://proyek-anda.livekit.cloud"
+                        className="w-full px-3 py-2 text-xs bg-slate-950/80 border border-sky-300/40 rounded-lg text-sky-200 placeholder-slate-500 focus:outline-none focus:border-cyan-300"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-sky-300 mb-1">
+                        URL Backend API Token (untuk APK / Hosting Terpisah)
+                      </label>
+                      <input
+                        type="url"
+                        value={customApiBaseUrl}
+                        onChange={(e) => setCustomApiBaseUrl(e.target.value)}
+                        placeholder="https://server-vidcomm-anda.vercel.app"
+                        className="w-full px-3 py-2 text-xs bg-slate-950/80 border border-sky-300/40 rounded-lg text-sky-200 placeholder-slate-500 focus:outline-none focus:border-cyan-300"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-cyan-300 mb-1">
+                        Token LiveKit Manual (Opsional — Langsung Konek Tanpa /api/token)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={manualToken}
+                        onChange={(e) => setManualToken(e.target.value)}
+                        placeholder="Tempel JWT token LiveKit jika server /api/token tidak tersedia"
+                        className="w-full px-3 py-2 text-[11px] font-mono bg-slate-950/80 border border-cyan-300/40 rounded-lg text-sky-200 placeholder-slate-500 focus:outline-none focus:border-cyan-300 resize-none"
+                      />
+                    </div>
                   </div>
                 )}
 
