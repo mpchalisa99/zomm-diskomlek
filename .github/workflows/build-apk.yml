@@ -12,17 +12,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Install dependencies and build web app
         run: |
           npm install --legacy-peer-deps
           npm run build
 
-      - name: Setup Java
+      - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
@@ -34,6 +34,13 @@ jobs:
             npx cap add android
           fi
           npx cap sync android
+
+      - name: Ensure RECORD_AUDIO permission in AndroidManifest.xml
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ] && ! grep -q "android.permission.RECORD_AUDIO" "$MANIFEST"; then
+            sed -i 's/<\/manifest>/    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n<\/manifest>/' "$MANIFEST"
+          fi
 
       - name: Grant Gradle execute permission
         run: chmod +x android/gradlew
