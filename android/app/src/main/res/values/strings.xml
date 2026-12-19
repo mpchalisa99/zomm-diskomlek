@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">VIDCOMM DISKOMLEKAU</string>
+    <string name="title_activity_main">VIDCOMM DISKOMLEKAU</string>
+    <string name="package_name">id.mil.tniau.diskomlekau.vidcomm</string>
+    <string name="custom_url_scheme">id.mil.tniau.diskomlekau.vidcomm</string>
+</resources>

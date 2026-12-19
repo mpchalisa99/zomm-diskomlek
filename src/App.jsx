@@ -2792,7 +2792,8 @@ export default function App() {
 
       setIsLoading(true);
       try {
-        const response = await fetch('/api/token', {
+        const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+        const response = await fetch(`${apiBaseUrl}/api/token`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
