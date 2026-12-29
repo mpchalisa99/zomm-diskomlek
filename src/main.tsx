@@ -26,7 +26,7 @@ class AppErrorBoundary extends React.Component<
 
   componentDidCatch(error: Error) {
     try {
-      console.error('[VIDCOMM ErrorBoundary]:', error);
+      console.error('[ZoomAU ErrorBoundary]:', error);
     } catch {
       // Hindari exception sekunder
     }
@@ -75,7 +75,7 @@ class AppErrorBoundary extends React.Component<
                 fontWeight: 700,
               }}
             >
-              TACTICAL VIDCOMM DISKOMLEKAU
+              ZoomAU
             </h2>
             <p
               style={{

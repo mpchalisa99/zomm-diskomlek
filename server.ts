@@ -54,7 +54,7 @@ async function startServer() {
 
   // Start listening on port 3000 immediately so cold-start health checks succeed right away
   httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`[TACTICAL VIDCOMM DISKOMLEKAU] Server active on http://0.0.0.0:${PORT}`);
+    console.log(`[ZoomAU] Server active on http://0.0.0.0:${PORT}`);
   });
 }
 

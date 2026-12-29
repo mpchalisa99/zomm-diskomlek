@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "TACTICAL VIDCOMM DISKOMLEKAU",
-  "short_name": "VIDCOMM",
-  "description": "Tactical Video Teleconference (VTC) Command & Platoon Communication System DISKOMLEKAU.",
+  "name": "ZoomAU",
+  "short_name": "ZoomAU",
+  "description": "ZoomAU — Aplikasi Video Teleconference (VTC) Taktis multi-user berbasis WebRTC LiveKit Cloud.",
   "theme_color": "#0f172a",
   "background_color": "#0f172a",
   "display": "standalone",

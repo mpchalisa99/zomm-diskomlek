@@ -45178,7 +45178,7 @@ var require_react_jsx_runtime_production = /* @__PURE__ */ __commonJSMin(((expor
 /**
 * ============================================================================
 * FILE FRONTEND: src/App.jsx
-* TACTICAL VIDCOMM DISKOMLEKAU — 100% PRODUCTION WEBRTC LIVEKIT & PWA
+* ZoomAU — 100% PRODUCTION WEBRTC LIVEKIT & PWA (SKALA 50-100 PESERTA)
 *
 * 5 DOKTRIN OPERASIONAL:
 * 1. LOBBY & SHARE LINK (AWALAN KOSONG):
@@ -45219,9 +45219,52 @@ var import_jsx_runtime = (/* @__PURE__ */ __commonJSMin(((exports, module) => {
 var DEFAULT_CALLSIGN = "";
 var DEFAULT_ROOM_NAME = "yes";
 var DEFAULT_SANDI = "yes";
-var MAX_TILES_PER_PAGE = 4;
-var LOGO_DISKOMLEKAU_SRC = "/assets/aistudio/1794622160588_bf320b0e-picsay__1__166e4b0f.png";
+var PARTICIPANTS_PER_PAGE = 50;
+var STRIP_SUBPAGE_DESKTOP = 8;
+var STRIP_SUBPAGE_MOBILE = 6;
+var GALLERY_DENSITY_OPTIONS = [
+	{
+		size: 4,
+		label: "4 HD",
+		qualityLabel: "360p",
+		fps: 15
+	},
+	{
+		size: 9,
+		label: "9 · 240p",
+		qualityLabel: "240p",
+		fps: 12
+	},
+	{
+		size: 12,
+		label: "12 · 180p",
+		qualityLabel: "180p",
+		fps: 10
+	}
+];
+var LOGO_ZOOMAU_SRC = "/icons/zoomau-logo.png";
 var LOGO_TNI_AU_SRC = "/assets/aistudio/1792503945296_954409ac.jpg";
+/**
+* Generator ID Perangkat Stabil per tab/sesi agar identity LiveKit unik
+* per perangkat (callsign asli tetap ditampilkan lewat name & metadata).
+*/
+function getOrCreateDeviceId() {
+	if (typeof window === "undefined") return "dev-server";
+	const storageKey = "zoomau_device_id";
+	try {
+		const existing = window.sessionStorage?.getItem(storageKey);
+		if (existing && existing.length >= 6) return existing;
+	} catch {}
+	let generated = "";
+	try {
+		if (window.crypto?.randomUUID) generated = window.crypto.randomUUID().replace(/-/g, "").slice(0, 10);
+	} catch {}
+	if (!generated) generated = `${Date.now().toString(36).slice(-5)}${Math.random().toString(36).slice(2, 7)}`;
+	try {
+		window.sessionStorage?.setItem(storageKey, generated);
+	} catch {}
+	return generated;
+}
 /**
 * Generator Callsign Acak Otomatis untuk Prajurit yang Join via Deep Link QR
 */
@@ -45239,8 +45282,8 @@ function parseParticipantMetadata(participant) {
 	} catch {}
 	return null;
 }
-var STORAGE_KEY_WSS_URL = "vidcomm_livekit_wss_url";
-var STORAGE_KEY_API_BASE_URL = "vidcomm_api_base_url";
+var STORAGE_KEY_WSS_URL = "zoomau_livekit_wss_url";
+var STORAGE_KEY_API_BASE_URL = "zoomau_api_base_url";
 var DEFAULT_LIVEKIT_WSS_URL = "wss://zoom-diskomlek-1fm77w0s.livekit.cloud";
 var DEFAULT_CAPACITOR_API_BASE_URL = "https://zomm-diskomlek-xqfj.vercel.app";
 var TOKEN_ENDPOINT_PATH = "/api/livekit-token";
@@ -45547,8 +45590,8 @@ function PWAInstallButton({ compact = false }) {
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 		type: "button",
 		onClick: handleClick,
-		className: `rounded-lg bg-cyan-400/20 hover:bg-cyan-400/30 border border-cyan-300/60 text-cyan-200 font-bold tracking-wider uppercase flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0 ${compact ? "px-2 py-1 text-[10px] sm:text-xs" : "px-3 py-1.5 text-xs"}`,
-		title: "Install TACTICAL VIDCOMM ke Layar Utama HP",
+		className: `rounded-lg bg-cyan-400/20 hover:bg-cyan-400/30 border border-cyan-300/60 text-cyan-200 font-bold tracking-wider uppercase flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0 ${compact ? "min-h-[40px] px-2.5 py-1 text-[10px] sm:text-xs" : "min-h-[40px] px-3 py-1.5 text-xs"}`,
+		title: "Install ZoomAU ke Layar Utama HP",
 		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-3.5 h-3.5 text-cyan-300 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 			className: "hidden sm:inline",
 			children: compact ? "INSTALL" : "INSTALL PWA"
@@ -45556,7 +45599,7 @@ function PWAInstallButton({ compact = false }) {
 	}), showGuideModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 		className: "fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "w-full max-w-sm bg-slate-900 border border-sky-300/50 rounded-2xl p-5 shadow-[0_0_40px_rgba(56,189,248,0.25)] text-left space-y-3.5",
+			className: "w-full max-w-sm max-h-[90dvh] overflow-y-auto bg-slate-900 border border-sky-300/50 rounded-2xl p-5 shadow-[0_0_40px_rgba(56,189,248,0.25)] text-left space-y-3.5",
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "flex items-center justify-between border-b border-sky-300/25 pb-2.5",
@@ -45564,7 +45607,7 @@ function PWAInstallButton({ compact = false }) {
 						className: "flex items-center gap-2",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Smartphone, { className: "w-5 h-5 text-cyan-300" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
 							className: "text-xs sm:text-sm font-bold text-sky-300 uppercase",
-							children: "INSTALL VIDCOMM KE LAYAR HP"
+							children: "INSTALL ZoomAU KE LAYAR HP"
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 							className: "text-[10px] text-cyan-300",
 							children: "MODE STANDALONE FULLSCREEN"
@@ -45638,14 +45681,14 @@ function PWAInstallButton({ compact = false }) {
 	})] });
 }
 /**
-* Komponen Logo Resmi DISKOMLEKAU & TNI AU (Ukuran & Dimensi Seragam)
+* Komponen Logo Resmi ZoomAU & TNI AU (Ukuran & Dimensi Seragam)
 */
 function TacticalRadarLogo({ className = "w-9 h-9" }) {
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		className: `relative flex items-center justify-center rounded-lg border border-sky-300/40 bg-blue-950/80 overflow-hidden shadow-[0_0_15px_rgba(56,189,248,0.15)] shrink-0 ${className}`,
+		className: `relative flex items-center justify-center rounded-xl border border-sky-300/45 bg-[#2391EA] overflow-hidden shadow-[0_0_15px_rgba(56,189,248,0.25)] shrink-0 ${className}`,
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-			src: LOGO_DISKOMLEKAU_SRC,
-			alt: "Logo DISKOMLEKAU",
+			src: LOGO_ZOOMAU_SRC,
+			alt: "Logo ZoomAU",
 			referrerPolicy: "no-referrer",
 			className: "w-full h-full object-cover"
 		})
@@ -45843,8 +45886,8 @@ function LiveKitHeaderHUD({ roomName, participantName, localGps, onOpenQrModal, 
 					className: "flex flex-wrap items-center gap-1.5 sm:gap-2",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
-							className: "text-xs sm:text-sm md:text-base font-bold tracking-wider text-sky-300 truncate",
-							children: "TACTICAL VIDCOMM DISKOMLEKAU"
+							className: "text-sm sm:text-base md:text-lg font-extrabold tracking-wider text-sky-300 truncate",
+							children: "ZoomAU"
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TniAuLogo, { className: "w-7 h-7 sm:w-8 sm:h-8 shrink-0" }),
 						isScreenShareEnabled && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
@@ -45860,7 +45903,7 @@ function LiveKitHeaderHUD({ roomName, participantName, localGps, onOpenQrModal, 
 						}),
 						recordingState?.isRecording && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 							className: "px-2 py-0.5 rounded bg-red-950/90 border border-red-500/80 text-[10px] font-mono font-bold text-red-200 tracking-wider uppercase shrink-0 animate-pulse flex items-center gap-1.5",
-							title: "Perekaman Audio Rapat Sedang Berjalan (Kompresi Ringan 28 kbps, Audio Only)",
+							title: "Perekaman Audio Rapat Sedang Berjalan (Kompresi Ringan 28 kbps)",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-1.5 h-1.5 rounded-full bg-red-500 shadow-[0_0_6px_#ef4444]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
 								"REC ",
 								recordingState.durationText,
@@ -45915,7 +45958,7 @@ function LiveKitHeaderHUD({ roomName, participantName, localGps, onOpenQrModal, 
 			className: "flex flex-wrap items-center gap-1.5 sm:gap-2",
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: `px-2 py-1 min-h-[36px] rounded-lg border text-[10px] font-bold tracking-wider uppercase flex items-center gap-1.5 ${stateBadgeConfig.badgeClass}`,
+					className: `px-2 py-1 min-h-[40px] rounded-lg border text-[10px] font-bold tracking-wider uppercase flex items-center gap-1.5 ${stateBadgeConfig.badgeClass}`,
 					title: "Status transport media LiveKit Cloud (TLS/WSS & SRTP; bukan E2EE media)",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `w-2 h-2 rounded-full ${stateBadgeConfig.dotClass}` }),
@@ -45924,7 +45967,7 @@ function LiveKitHeaderHUD({ roomName, participantName, localGps, onOpenQrModal, 
 					]
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "flex items-center gap-1.5 px-2.5 py-1 min-h-[36px] rounded-lg bg-blue-950/80 border border-sky-300/35 text-[11px] text-sky-200",
+					className: "flex items-center gap-1.5 px-2.5 py-1 min-h-[40px] rounded-lg bg-blue-950/80 border border-sky-300/35 text-[11px] text-sky-200",
 					title: "Jumlah Peserta Aktif di Room (Kapasitas Mengikuti Paket LiveKit Cloud)",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, { className: "w-3.5 h-3.5 text-sky-300 shrink-0" }),
@@ -45934,14 +45977,14 @@ function LiveKitHeaderHUD({ roomName, participantName, localGps, onOpenQrModal, 
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 							className: "text-sky-300/80 text-[10px] hidden sm:inline",
-							children: "PESERTA"
+							children: "AKTIF"
 						})
 					]
 				}),
 				localParticipant && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ea, {
 					participant: localParticipant,
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "hidden sm:flex items-center gap-1.5 px-2 py-1 min-h-[36px] rounded-lg bg-blue-950/80 border border-sky-300/30 text-xs",
+						className: "hidden sm:flex items-center gap-1.5 px-2 py-1 min-h-[40px] rounded-lg bg-blue-950/80 border border-sky-300/30 text-xs",
 						title: "Kualitas Sinyal WebRTC Real-time Anda",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Le, { className: "!p-0 !bg-transparent" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 							className: "hidden lg:inline text-[10px] font-semibold text-sky-300 uppercase",
@@ -45953,7 +45996,7 @@ function LiveKitHeaderHUD({ roomName, participantName, localGps, onOpenQrModal, 
 				onShareVtcLink && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 					type: "button",
 					onClick: onShareVtcLink,
-					className: "min-h-[36px] px-2.5 py-1 rounded-lg bg-cyan-400/15 hover:bg-cyan-400/25 border border-cyan-300/45 text-cyan-200 flex items-center gap-1.5 text-[10px] sm:text-xs font-bold transition-colors cursor-pointer",
+					className: "min-h-[40px] min-w-[40px] px-2.5 py-1 rounded-lg bg-cyan-400/15 hover:bg-cyan-400/25 border border-cyan-300/45 text-cyan-200 flex items-center justify-center gap-1.5 text-[10px] sm:text-xs font-bold transition-colors cursor-pointer",
 					title: "Bagikan Link Undangan VTC",
 					children: shareLinkStatus ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3.5 h-3.5 text-cyan-300" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: shareLinkStatus })] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Share2, { className: "w-3.5 h-3.5 text-cyan-300" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 						className: "hidden sm:inline",
@@ -45963,7 +46006,7 @@ function LiveKitHeaderHUD({ roomName, participantName, localGps, onOpenQrModal, 
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 					type: "button",
 					onClick: onOpenQrModal,
-					className: "min-h-[36px] px-2.5 py-1 rounded-lg bg-sky-400/15 hover:bg-sky-400/25 border border-sky-300/40 text-sky-200 flex items-center gap-1.5 text-[10px] sm:text-xs font-bold transition-colors cursor-pointer",
+					className: "min-h-[40px] min-w-[40px] px-2.5 py-1 rounded-lg bg-sky-400/15 hover:bg-sky-400/25 border border-sky-300/40 text-sky-200 flex items-center justify-center gap-1.5 text-[10px] sm:text-xs font-bold transition-colors cursor-pointer",
 					title: "Tampilkan QR Undangan Deep Link",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(QrCode, { className: "w-4 h-4 text-sky-300" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 						className: "hidden sm:inline",
@@ -46350,92 +46393,196 @@ function RealTimeChatOverlay({ isOpen, onClose, localCallsign, onUnreadChange, e
 * MODAL DAFTAR PERSONEL AKTIF & TELEMETRI GPS
 * ============================================================================
 */
-function RealTimeParticipantsModal({ isOpen, onClose, roomName, localGps, localCallsign }) {
+function RealTimeParticipantsModal({ isOpen, onClose, roomName, localGps, localCallsign, onPinParticipant }) {
 	const participants = cc();
+	const [searchQuery, setSearchQuery] = (0, import_react.useState)("");
+	const [listPage, setListPage] = (0, import_react.useState)(0);
+	const filteredParticipants = (0, import_react.useMemo)(() => {
+		const q = searchQuery.trim().toLowerCase();
+		const sorted = [...participants].sort((a, b) => {
+			if (a.isScreenShareEnabled !== b.isScreenShareEnabled) return a.isScreenShareEnabled ? -1 : 1;
+			if (a.isSpeaking !== b.isSpeaking) return a.isSpeaking ? -1 : 1;
+			const nameA = String(parseParticipantMetadata(a)?.callsign || a.name || a.identity);
+			const nameB = String(parseParticipantMetadata(b)?.callsign || b.name || b.identity);
+			return nameA.localeCompare(nameB);
+		});
+		if (!q) return sorted;
+		return sorted.filter((p) => {
+			const meta = parseParticipantMetadata(p);
+			return `${meta?.callsign || ""} ${p.name || ""} ${p.identity || ""} ${meta?.location || ""}`.toLowerCase().includes(q);
+		});
+	}, [participants, searchQuery]);
+	const totalListPages = Math.max(1, Math.ceil(filteredParticipants.length / PARTICIPANTS_PER_PAGE));
+	(0, import_react.useEffect)(() => {
+		if (listPage >= totalListPages) setListPage(Math.max(0, totalListPages - 1));
+	}, [listPage, totalListPages]);
+	const pageItems = (0, import_react.useMemo)(() => {
+		const start = listPage * PARTICIPANTS_PER_PAGE;
+		return filteredParticipants.slice(start, start + PARTICIPANTS_PER_PAGE);
+	}, [filteredParticipants, listPage]);
 	if (!isOpen) return null;
+	const rangeStart = filteredParticipants.length === 0 ? 0 : listPage * PARTICIPANTS_PER_PAGE + 1;
+	const rangeEnd = Math.min(filteredParticipants.length, (listPage + 1) * PARTICIPANTS_PER_PAGE);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		className: "fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4",
+		className: "fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "w-full max-w-lg max-h-[82dvh] bg-slate-900 border border-sky-300/45 rounded-xl shadow-[0_0_40px_rgba(56,189,248,0.25)] flex flex-col overflow-hidden",
-			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "px-4 py-3 bg-blue-950/90 border-b border-sky-300/30 flex items-center justify-between",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", {
-					className: "text-xs sm:text-sm font-bold text-sky-300 tracking-wider uppercase",
-					children: [
-						"DAFTAR PERSONEL & POSISI GPS (",
-						participants.length,
-						")"
-					]
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-					className: "text-[10px] text-cyan-300/80",
-					children: [
-						"ROOM: ",
-						roomName,
-						" · PRIORITAS SHARE SCREEN & ACTIVE SPEAKER"
-					]
-				})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-					type: "button",
-					onClick: onClose,
-					className: "p-1.5 rounded-lg bg-slate-900 border border-sky-300/30 text-sky-200 hover:bg-slate-800 cursor-pointer",
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
-				})]
-			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-				className: "flex-1 overflow-y-auto p-3.5 space-y-2.5",
-				children: participants.map((p) => {
-					const meta = parseParticipantMetadata(p);
-					const latLngCoord = p.isLocal ? localGps?.latLngText || meta?.latLng : meta?.latLng || (typeof meta?.lat === "number" && typeof meta?.lng === "number" ? `${Number(meta.lat).toFixed(5)},${Number(meta.lng).toFixed(5)}` : "");
-					const regionText = p.isLocal ? localGps?.location || meta?.location : meta?.location || meta?.region;
-					const displayCallsign = meta?.callsign || p.name || (p.isLocal ? localCallsign : "") || p.identity;
-					return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ea, {
-						participant: p,
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-start justify-between gap-3 px-3.5 py-2.5 rounded-lg bg-blue-950/60 border border-sky-300/30",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-start gap-2.5 min-w-0",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserCheck, { className: "w-4 h-4 text-sky-300 shrink-0 mt-0.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "min-w-0 space-y-0.5",
-									children: [
-										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-											className: "text-xs font-bold text-sky-100 truncate",
-											children: [
-												displayCallsign,
-												" ",
-												p.isLocal ? "(ANDA)" : ""
-											]
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-[10px] text-cyan-300/80",
-											children: p.isScreenShareEnabled ? "PRIORITAS 1: SEDANG SHARE SCREEN" : p.isSpeaking ? "PRIORITAS 2: ACTIVE SPEAKER" : "PRIORITAS 3: STANDBY"
-										}),
-										latLngCoord ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "pt-1 text-[10px] font-mono text-sky-200 space-y-0.5",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "flex items-center gap-1 text-cyan-300 font-bold",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MapPin, { className: "w-3 h-3 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: latLngCoord })]
-											}), regionText && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-												className: "text-sky-300/90 pl-4",
-												children: regionText
-											})]
-										}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-[10px] text-slate-400 italic pt-0.5",
-											children: "GPS Standby / belum diizinkan"
-										})
-									]
+			className: "w-full max-w-lg max-h-[86dvh] bg-slate-900 border border-sky-300/45 rounded-xl shadow-[0_0_40px_rgba(56,189,248,0.25)] flex flex-col overflow-hidden",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "shrink-0 px-4 py-3 bg-blue-950/90 border-b border-sky-300/30 flex items-center justify-between gap-2",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "min-w-0",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", {
+							className: "text-xs sm:text-sm font-bold text-sky-300 tracking-wider uppercase truncate",
+							children: [
+								"DAFTAR PESERTA & GPS (",
+								participants.length,
+								")"
+							]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+							className: "text-[10px] text-cyan-300/80 truncate",
+							children: [
+								"ROOM: ",
+								roomName,
+								" · HAL ",
+								listPage + 1,
+								"/",
+								totalListPages,
+								" (",
+								rangeStart,
+								"-",
+								rangeEnd,
+								")"
+							]
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: onClose,
+						className: "min-h-[40px] min-w-[40px] p-1.5 rounded-lg bg-slate-900 border border-sky-300/30 text-sky-200 hover:bg-slate-800 cursor-pointer flex items-center justify-center",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "shrink-0 px-3.5 py-2.5 bg-slate-950/60 border-b border-sky-300/20 flex flex-col gap-2",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+						type: "search",
+						value: searchQuery,
+						onChange: (e) => {
+							setSearchQuery(e.target.value);
+							setListPage(0);
+						},
+						placeholder: "Cari callsign / nama / lokasi...",
+						className: "w-full min-h-[40px] px-3 py-1.5 rounded-lg bg-slate-900 border border-sky-300/35 text-xs text-sky-100 placeholder-slate-400 focus:outline-none focus:border-cyan-300"
+					}), totalListPages > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center justify-between gap-2 text-[10px] font-mono",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								disabled: listPage === 0,
+								onClick: () => setListPage((p) => Math.max(0, p - 1)),
+								className: "min-h-[36px] px-2.5 py-1 rounded-lg bg-blue-950 border border-sky-300/35 text-sky-200 disabled:opacity-35 cursor-pointer flex items-center gap-1",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Hal Sebelum" })]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "text-cyan-300 font-bold",
+								children: [
+									"HAL ",
+									listPage + 1,
+									"/",
+									totalListPages,
+									" (",
+									rangeStart,
+									"–",
+									rangeEnd,
+									")"
+								]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								disabled: listPage >= totalListPages - 1,
+								onClick: () => setListPage((p) => Math.min(totalListPages - 1, p + 1)),
+								className: "min-h-[36px] px-2.5 py-1 rounded-lg bg-blue-950 border border-sky-300/35 text-sky-200 disabled:opacity-35 cursor-pointer flex items-center gap-1",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Hal Berikut" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-3.5 h-3.5" })]
+							})
+						]
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex-1 min-h-0 overflow-y-auto p-3.5 space-y-2.5",
+					children: [pageItems.map((p) => {
+						const meta = parseParticipantMetadata(p);
+						const latLngCoord = p.isLocal ? localGps?.latLngText || meta?.latLng : meta?.latLng || (typeof meta?.lat === "number" && typeof meta?.lng === "number" ? `${Number(meta.lat).toFixed(5)},${Number(meta.lng).toFixed(5)}` : "");
+						const regionText = p.isLocal ? localGps?.location || meta?.location : meta?.location || meta?.region;
+						const displayCallsign = meta?.callsign || p.name || (p.isLocal ? localCallsign : "") || p.identity;
+						return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ea, {
+							participant: p,
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-start justify-between gap-2.5 px-3 py-2.5 rounded-lg bg-blue-950/60 border border-sky-300/30",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-start gap-2 min-w-0 flex-1",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserCheck, { className: "w-4 h-4 text-sky-300 shrink-0 mt-0.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "min-w-0 space-y-0.5",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+												className: "text-xs font-bold text-sky-100 truncate",
+												children: [
+													displayCallsign,
+													" ",
+													p.isLocal ? "(ANDA)" : ""
+												]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+												className: "text-[10px] text-cyan-300/80 flex flex-wrap items-center gap-1.5",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: p.isScreenShareEnabled ? "SHARE SCREEN" : p.isSpeaking ? "ACTIVE SPEAKER" : p.isCameraEnabled ? "ON-CAM" : "KAMERA MATI" }), !p.isMicrophoneEnabled && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-red-300 font-bold",
+													children: "· MIC MUTE"
+												})]
+											}),
+											latLngCoord ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "pt-1 text-[10px] font-mono text-sky-200 space-y-0.5",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex items-center gap-1 text-cyan-300 font-bold",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MapPin, { className: "w-3 h-3 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: latLngCoord })]
+												}), regionText && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "text-sky-300/90 pl-4",
+													children: regionText
+												})]
+											}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+												className: "text-[10px] text-slate-400 italic pt-0.5",
+												children: "GPS Standby / belum diizinkan"
+											})
+										]
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center gap-1.5 shrink-0",
+									children: [onPinParticipant && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => {
+											onPinParticipant(p.identity);
+											onClose();
+										},
+										className: "min-h-[36px] px-2 py-1 rounded-lg bg-slate-900 hover:bg-sky-900 border border-cyan-300/40 text-cyan-200 text-[10px] font-bold flex items-center gap-1 cursor-pointer",
+										title: "Tampilkan / Pin Peserta ke Layar Utama",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pin, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "PIN" })]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "flex items-center gap-1 px-1.5 py-1 rounded bg-slate-900 border border-sky-300/30",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Le, {})
+									})]
 								})]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "flex items-center gap-2 px-2 py-1 rounded bg-slate-900 border border-sky-300/30 shrink-0",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Le, {})
-							})]
-						})
-					}, p.identity);
+							})
+						}, p.identity);
+					}), pageItems.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-center text-xs text-slate-400 py-8",
+						children: "Tidak ada peserta yang cocok dengan pencarian."
+					})]
 				})
-			})]
+			]
 		})
 	});
 }
 /**
 * ============================================================================
-* HOOK PEREKAM AUDIO RAPAT DENGAN UKURAN PALING KECIL (AUDIO ONLY)
+* HOOK PEREKAM AUDIO RAPAT DENGAN UKURAN PALING KECIL
 * - Merekam HANYA audio rapat (microphone lokal + audio peserta WebRTC LiveKit)
 * - Menggunakan MediaRecorder khusus audio dengan bitrate rendah (28 kbps)
 * - Bebas dari kamera / video layar (video: false)
@@ -46575,7 +46722,7 @@ function useMeetingAudioRecorder({ roomName, room }) {
 				const durationText = `${String(Math.floor(durationSeconds / 60)).padStart(2, "0")}:${String(durationSeconds % 60).padStart(2, "0")}`;
 				const dateTag = (/* @__PURE__ */ new Date()).toISOString().replace(/[-:T.]/g, "").slice(0, 14);
 				const ext = selectedType.ext || "webm";
-				const fileName = `VIDCOMM_AUDIO_${roomName || "RAPAT"}_${dateTag}.${ext}`;
+				const fileName = `ZoomAU_AUDIO_${roomName || "RAPAT"}_${dateTag}.${ext}`;
 				setRecordedData({
 					blob,
 					url,
@@ -46781,14 +46928,14 @@ function useVoiceToText({ localCallsign, roomName }) {
 		const timestampStr = (/* @__PURE__ */ new Date()).toLocaleString("id-ID");
 		return `${[
 			"================================================================",
-			"TACTICAL VIDCOMM DISKOMLEKAU — TRANSKRIP RAPAT ELEKTRONIK",
+			"ZoomAU — TRANSKRIP RAPAT ELEKTRONIK",
 			`RUANG RAPAT    : ${roomName || "OPERASI"}`,
 			`WAKTU EXPORT   : ${timestampStr}`,
 			`TOTAL REKAMAN  : ${transcriptList.length} entri ucapan`,
 			"BAHASA         : Bahasa Indonesia (id-ID)",
 			"================================================================",
 			""
-		].join("\n")}${transcriptList.map((item) => `[${item.timestamp}] ${item.speaker}: ${item.text}`).join("\n")}\n\n================================================================\nKLASIFIKASI: TERTUTUP - DISKOMLEKAU\n`;
+		].join("\n")}${transcriptList.map((item) => `[${item.timestamp}] ${item.speaker}: ${item.text}`).join("\n")}\n\n================================================================\nKLASIFIKASI: TERTUTUP - ZoomAU\n`;
 	}, [roomName, transcriptList]);
 	return {
 		isSupported,
@@ -46826,7 +46973,7 @@ function useVoiceToText({ localCallsign, roomName }) {
 			const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
 			const url = URL.createObjectURL(blob);
 			const dateTag = (/* @__PURE__ */ new Date()).toISOString().replace(/[-:T.]/g, "").slice(0, 14);
-			const filename = `TRANSKRIP_VIDCOMM_${roomName || "RAPAT"}_${dateTag}.txt`;
+			const filename = `TRANSKRIP_ZoomAU_${roomName || "RAPAT"}_${dateTag}.txt`;
 			const a = document.createElement("a");
 			a.href = url;
 			a.download = filename;
@@ -46848,7 +46995,7 @@ function useVoiceToText({ localCallsign, roomName }) {
 }
 /**
 * ============================================================================
-* MODAL HASIL REKAMAN AUDIO RAPAT & SIMPAN/UNDUH (AUDIO ONLY - HEMAT UKURAN)
+* MODAL HASIL REKAMAN AUDIO RAPAT & SIMPAN/UNDUH (HEMAT UKURAN)
 * ============================================================================
 */
 function AudioRecordingResultModal({ isOpen, onClose, recordedData, encryptionPassphrase, onOpenEncryptionModal }) {
@@ -46860,7 +47007,7 @@ function AudioRecordingResultModal({ isOpen, onClose, recordedData, encryptionPa
 		if (!recordedData.url) return;
 		const a = document.createElement("a");
 		a.href = recordedData.url;
-		a.download = recordedData.fileName || "VIDCOMM_AUDIO_REKAMAN.webm";
+		a.download = recordedData.fileName || "ZoomAU_AUDIO_REKAMAN.webm";
 		document.body.appendChild(a);
 		a.click();
 		document.body.removeChild(a);
@@ -46870,7 +47017,7 @@ function AudioRecordingResultModal({ isOpen, onClose, recordedData, encryptionPa
 		setEncrypting(true);
 		setEncError("");
 		try {
-			const baseName = recordedData.fileName || "VIDCOMM_AUDIO_REKAMAN.webm";
+			const baseName = recordedData.fileName || "ZoomAU_AUDIO_REKAMAN.webm";
 			triggerBlobDownload(await encryptBlobToEncBlob(recordedData.blob, encryptionPassphrase, baseName), `${baseName}.enc`);
 		} catch (err) {
 			setEncError(err?.message || "Gagal mengenkripsi berkas audio.");
@@ -46895,7 +47042,7 @@ function AudioRecordingResultModal({ isOpen, onClose, recordedData, encryptionPa
 							children: "REKAMAN AUDIO SELESAI"
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
 							className: "text-[10px] text-cyan-300 font-mono",
-							children: ["AUDIO ONLY · HEMAT UKURAN · ", recordedData.sizeText]
+							children: ["REKAM AUDIO · HEMAT UKURAN · ", recordedData.sizeText]
 						})] })]
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 						type: "button",
@@ -47060,7 +47207,7 @@ function VoiceToTextDrawer({ isOpen, onClose, voiceState, roomName, encryptionPa
 		try {
 			const text = voiceState.getFormattedTranscript();
 			const dateTag = (/* @__PURE__ */ new Date()).toISOString().replace(/[-:T.]/g, "").slice(0, 14);
-			const baseName = `TRANSKRIP_VIDCOMM_${roomName || "RAPAT"}_${dateTag}.txt`;
+			const baseName = `TRANSKRIP_ZoomAU_${roomName || "RAPAT"}_${dateTag}.txt`;
 			triggerBlobDownload(await encryptTextToEncBlob(text, encryptionPassphrase, baseName), `${baseName}.enc`);
 		} catch (err) {
 			voiceState.setSpeechError?.(err?.message || "Gagal mengenkripsi transkrip.");
@@ -47264,7 +47411,9 @@ function InCallWorkspace({ roomName, participantName, onUpdateParticipantName, l
 	}], { onlySubscribed: false });
 	const [viewMode, setViewMode] = (0, import_react.useState)("speaker");
 	const [pinnedKey, setPinnedKey] = (0, import_react.useState)("");
-	const [currentPage, setCurrentPage] = (0, import_react.useState)(0);
+	const [participantPage, setParticipantPage] = (0, import_react.useState)(0);
+	const [subPage, setSubPage] = (0, import_react.useState)(0);
+	const [galleryDensity, setGalleryDensity] = (0, import_react.useState)(4);
 	const [isChatOpen, setIsChatOpen] = (0, import_react.useState)(false);
 	const [unreadChatCount, setUnreadChatCount] = (0, import_react.useState)(0);
 	const [showParticipantsModal, setShowParticipantsModal] = (0, import_react.useState)(false);
@@ -47345,18 +47494,6 @@ function InCallWorkspace({ roomName, participantName, onUpdateParticipantName, l
 		localParticipant,
 		enableCameraAndMic
 	]);
-	(0, import_react.useEffect)(() => {
-		if (!room) return;
-		try {
-			room.remoteParticipants?.forEach((p) => {
-				p.videoTrackPublications?.forEach((pub) => {
-					if (typeof pub.setSubscribed === "function" && !pub.isSubscribed) pub.setSubscribed(true);
-				});
-			});
-		} catch (err) {
-			console.warn("Gagal memastikan subscription video remote:", err);
-		}
-	}, [room, participants.length]);
 	const handleToggleMic = (0, import_react.useCallback)(async () => {
 		if (!localParticipant) return;
 		try {
@@ -47430,14 +47567,16 @@ function InCallWorkspace({ roomName, participantName, onUpdateParticipantName, l
 		});
 		return items;
 	}, [participants, allTracks]);
-	const totalPages = Math.max(1, Math.ceil(sortedGridItems.length / MAX_TILES_PER_PAGE));
+	const totalParticipantPages = Math.max(1, Math.ceil(sortedGridItems.length / PARTICIPANTS_PER_PAGE));
 	(0, import_react.useEffect)(() => {
-		if (currentPage >= totalPages) setCurrentPage(Math.max(0, totalPages - 1));
-	}, [currentPage, totalPages]);
-	const visibleGridItems = (0, import_react.useMemo)(() => {
-		const startIndex = currentPage * MAX_TILES_PER_PAGE;
-		return sortedGridItems.slice(startIndex, startIndex + MAX_TILES_PER_PAGE);
-	}, [sortedGridItems, currentPage]);
+		if (participantPage >= totalParticipantPages) setParticipantPage(Math.max(0, totalParticipantPages - 1));
+	}, [participantPage, totalParticipantPages]);
+	const currentPageItems = (0, import_react.useMemo)(() => {
+		const startIndex = participantPage * PARTICIPANTS_PER_PAGE;
+		return sortedGridItems.slice(startIndex, startIndex + PARTICIPANTS_PER_PAGE);
+	}, [sortedGridItems, participantPage]);
+	const pageRangeStart = sortedGridItems.length === 0 ? 0 : participantPage * PARTICIPANTS_PER_PAGE + 1;
+	const pageRangeEnd = Math.min(sortedGridItems.length, (participantPage + 1) * PARTICIPANTS_PER_PAGE);
 	const mainStageItem = (0, import_react.useMemo)(() => {
 		if (sortedGridItems.length === 0) return null;
 		if (pinnedKey) {
@@ -47452,10 +47591,148 @@ function InCallWorkspace({ roomName, participantName, onUpdateParticipantName, l
 		if (firstRemote) return firstRemote;
 		return sortedGridItems[0];
 	}, [sortedGridItems, pinnedKey]);
-	const stripItems = (0, import_react.useMemo)(() => {
+	const allStripItems = (0, import_react.useMemo)(() => {
 		if (!mainStageItem) return [];
-		return sortedGridItems.filter((item) => item.key !== mainStageItem.key);
-	}, [sortedGridItems, mainStageItem]);
+		return currentPageItems.filter((item) => item.key !== mainStageItem.key);
+	}, [currentPageItems, mainStageItem]);
+	const activeSubPageSize = viewMode === "speaker" ? isMobileDevice ? STRIP_SUBPAGE_MOBILE : STRIP_SUBPAGE_DESKTOP : galleryDensity;
+	const totalSubPages = Math.max(1, Math.ceil((viewMode === "speaker" ? allStripItems : currentPageItems).length / activeSubPageSize));
+	(0, import_react.useEffect)(() => {
+		if (subPage >= totalSubPages) setSubPage(Math.max(0, totalSubPages - 1));
+	}, [subPage, totalSubPages]);
+	(0, import_react.useEffect)(() => {
+		setSubPage(0);
+	}, [
+		participantPage,
+		viewMode,
+		galleryDensity
+	]);
+	const visibleStripItems = (0, import_react.useMemo)(() => {
+		if (viewMode !== "speaker") return [];
+		const start = subPage * activeSubPageSize;
+		return allStripItems.slice(start, start + activeSubPageSize);
+	}, [
+		viewMode,
+		allStripItems,
+		subPage,
+		activeSubPageSize
+	]);
+	const visibleGridItems = (0, import_react.useMemo)(() => {
+		if (viewMode !== "gallery") return [];
+		const start = subPage * activeSubPageSize;
+		return currentPageItems.slice(start, start + activeSubPageSize);
+	}, [
+		viewMode,
+		currentPageItems,
+		subPage,
+		activeSubPageSize
+	]);
+	const activeCardCount = viewMode === "speaker" ? (mainStageItem ? 1 : 0) + visibleStripItems.length : visibleGridItems.length;
+	const adaptiveQualityProfile = (0, import_react.useMemo)(() => {
+		if (viewMode === "gallery" && visibleGridItems.length >= 10) return {
+			quality: VideoQuality.LOW,
+			label: "180p",
+			fps: 10
+		};
+		if (viewMode === "gallery" && visibleGridItems.length >= 5) return {
+			quality: VideoQuality.MEDIUM,
+			label: "240p",
+			fps: 12
+		};
+		if (viewMode === "speaker" && visibleStripItems.length >= 6) return {
+			quality: VideoQuality.LOW,
+			label: "180p",
+			fps: 10
+		};
+		return {
+			quality: VideoQuality.HIGH,
+			label: "360p",
+			fps: 15
+		};
+	}, [
+		viewMode,
+		visibleGridItems.length,
+		visibleStripItems.length
+	]);
+	(0, import_react.useEffect)(() => {
+		if (!room || connectionState !== ConnectionState.Connected) return;
+		const visibleVideoMap = /* @__PURE__ */ new Map();
+		const markVisible = (item, quality, fps) => {
+			if (!item?.participant || item.participant.isLocal) return;
+			const source = item.trackRef?.source || Track.Source.Camera;
+			visibleVideoMap.set(`${item.participant.identity}:${source}`, {
+				quality,
+				fps
+			});
+		};
+		if (viewMode === "speaker") {
+			if (mainStageItem) markVisible(mainStageItem, VideoQuality.HIGH, 15);
+			const stripQ = visibleStripItems.length >= 6 ? VideoQuality.LOW : visibleStripItems.length >= 3 ? VideoQuality.MEDIUM : VideoQuality.HIGH;
+			const stripFps = stripQ === VideoQuality.LOW ? 10 : stripQ === VideoQuality.MEDIUM ? 12 : 15;
+			visibleStripItems.forEach((item) => markVisible(item, stripQ, stripFps));
+		} else visibleGridItems.forEach((item) => {
+			const isScreen = item.trackRef?.source === Track.Source.ScreenShare;
+			markVisible(item, isScreen ? VideoQuality.HIGH : adaptiveQualityProfile.quality, isScreen ? 15 : adaptiveQualityProfile.fps);
+		});
+		try {
+			room.remoteParticipants?.forEach((p) => {
+				p.audioTrackPublications?.forEach((pub) => {
+					if (typeof pub.setSubscribed === "function" && !pub.isSubscribed) pub.setSubscribed(true);
+				});
+				p.videoTrackPublications?.forEach((pub) => {
+					const mapKey = `${p.identity}:${pub.source}`;
+					const targetProfile = visibleVideoMap.get(mapKey);
+					if (targetProfile) {
+						if (typeof pub.setSubscribed === "function" && !pub.isSubscribed) pub.setSubscribed(true);
+						if (typeof pub.setVideoQuality === "function") try {
+							pub.setVideoQuality(targetProfile.quality);
+						} catch {}
+						if (typeof pub.setVideoFPS === "function") try {
+							pub.setVideoFPS(targetProfile.fps);
+						} catch {}
+					} else if (typeof pub.setSubscribed === "function" && pub.isSubscribed) pub.setSubscribed(false);
+				});
+			});
+		} catch (err) {
+			console.warn("Selective subscription tertunda:", err);
+		}
+		const handleTrackPublished = (pub, participant) => {
+			if (!pub || !participant || participant.isLocal) return;
+			try {
+				if (pub.kind === Track.Kind.Audio) {
+					pub.setSubscribed?.(true);
+					return;
+				}
+				if (pub.kind === Track.Kind.Video) {
+					const mapKey = `${participant.identity}:${pub.source}`;
+					const targetProfile = visibleVideoMap.get(mapKey);
+					if (targetProfile) {
+						pub.setSubscribed?.(true);
+						pub.setVideoQuality?.(targetProfile.quality);
+						pub.setVideoFPS?.(targetProfile.fps);
+					} else pub.setSubscribed?.(false);
+				}
+			} catch {}
+		};
+		try {
+			room.on(RoomEvent.TrackPublished, handleTrackPublished);
+		} catch {}
+		return () => {
+			try {
+				room.off(RoomEvent.TrackPublished, handleTrackPublished);
+			} catch {}
+		};
+	}, [
+		room,
+		connectionState,
+		viewMode,
+		mainStageItem,
+		visibleStripItems,
+		visibleGridItems,
+		adaptiveQualityProfile,
+		participants.length,
+		allTracks.length
+	]);
 	/**
 	* ============================================================================
 	* DOKTRIN 4: FITUR UBAH NAMA DI TENGAH RAPAT
@@ -47583,25 +47860,110 @@ function InCallWorkspace({ roomName, participantName, onUpdateParticipantName, l
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "flex-1 min-h-0 w-full relative overflow-hidden bg-slate-950 flex flex-col p-1.5 sm:p-2 gap-1.5",
 				children: [
-					sortedGridItems.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "absolute top-2.5 right-2.5 z-25 flex items-center gap-1",
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-							type: "button",
-							onClick: () => setViewMode((m) => m === "speaker" ? "gallery" : "speaker"),
-							className: "min-h-[30px] px-2 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-sky-300/35 text-sky-200 text-[10px] font-bold uppercase flex items-center gap-1 backdrop-blur-sm cursor-pointer shadow",
-							title: viewMode === "speaker" ? "Beralih ke Tampilan Grid" : "Beralih ke Tampilan Speaker (Zoom)",
-							children: viewMode === "speaker" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LayoutGrid, { className: "w-3.5 h-3.5 text-cyan-300" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "hidden sm:inline",
-								children: "GRID"
-							})] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Maximize2, { className: "w-3.5 h-3.5 text-cyan-300" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "hidden sm:inline",
-								children: "SPEAKER"
-							})] })
-						})
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "shrink-0 flex flex-wrap items-center justify-between gap-1.5 z-20",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex flex-wrap items-center gap-1.5 text-[10px] font-mono",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "px-2 py-1 rounded-lg bg-slate-900/90 border border-sky-300/30 text-sky-200 font-bold",
+								children: [
+									participants.length,
+									" AKTIF · ",
+									activeCardCount,
+									" VIDEO · ",
+									adaptiveQualityProfile.label
+								]
+							}), totalParticipantPages > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "inline-flex items-center gap-1 bg-slate-900/90 border border-cyan-300/35 rounded-lg p-0.5",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										disabled: participantPage === 0,
+										onClick: () => setParticipantPage((p) => Math.max(0, p - 1)),
+										className: "min-h-[30px] px-1.5 rounded bg-blue-950 hover:bg-blue-900 disabled:opacity-30 text-cyan-200 cursor-pointer flex items-center",
+										title: "Halaman 50 Peserta Sebelumnya",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, { className: "w-3.5 h-3.5" })
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "px-1.5 text-cyan-300 font-bold whitespace-nowrap",
+										children: [
+											"HAL ",
+											participantPage + 1,
+											"/",
+											totalParticipantPages,
+											" (",
+											pageRangeStart,
+											"–",
+											pageRangeEnd,
+											")"
+										]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										disabled: participantPage >= totalParticipantPages - 1,
+										onClick: () => setParticipantPage((p) => Math.min(totalParticipantPages - 1, p + 1)),
+										className: "min-h-[30px] px-1.5 rounded bg-blue-950 hover:bg-blue-900 disabled:opacity-30 text-cyan-200 cursor-pointer flex items-center",
+										title: "Halaman 50 Peserta Berikutnya",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-3.5 h-3.5" })
+									})
+								]
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex flex-wrap items-center gap-1",
+							children: [
+								viewMode === "gallery" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "inline-flex items-center gap-0.5 bg-slate-900/90 border border-sky-300/30 rounded-lg p-0.5",
+									children: GALLERY_DENSITY_OPTIONS.map((opt) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => setGalleryDensity(opt.size),
+										className: `min-h-[30px] px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition-colors cursor-pointer ${galleryDensity === opt.size ? "bg-sky-400 text-slate-950" : "text-sky-200 hover:bg-slate-800"}`,
+										title: `Tampilkan maks ${opt.size} kartu video sekaligus (${opt.qualityLabel})`,
+										children: opt.label
+									}, opt.size))
+								}),
+								totalSubPages > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "inline-flex items-center gap-0.5 bg-slate-900/90 border border-sky-300/35 rounded-lg p-0.5 text-[10px] font-mono",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											disabled: subPage === 0,
+											onClick: () => setSubPage((p) => Math.max(0, p - 1)),
+											className: "min-h-[30px] px-1.5 rounded bg-blue-950 hover:bg-blue-900 disabled:opacity-30 text-sky-200 cursor-pointer flex items-center",
+											title: "Geser sub-halaman video sebelumnya",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, { className: "w-3.5 h-3.5" })
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "px-1.5 text-sky-200 font-bold whitespace-nowrap",
+											children: [
+												"SUB ",
+												subPage + 1,
+												"/",
+												totalSubPages
+											]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											disabled: subPage >= totalSubPages - 1,
+											onClick: () => setSubPage((p) => Math.min(totalSubPages - 1, p + 1)),
+											className: "min-h-[30px] px-1.5 rounded bg-blue-950 hover:bg-blue-900 disabled:opacity-30 text-sky-200 cursor-pointer flex items-center",
+											title: "Geser sub-halaman video berikutnya",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-3.5 h-3.5" })
+										})
+									]
+								}),
+								sortedGridItems.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => setViewMode((m) => m === "speaker" ? "gallery" : "speaker"),
+									className: "min-h-[32px] px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-sky-300/40 text-sky-200 text-[10px] font-bold uppercase flex items-center gap-1 cursor-pointer shadow",
+									title: viewMode === "speaker" ? "Beralih ke Tampilan Galeri" : "Beralih ke Tampilan Speaker (Zoom)",
+									children: viewMode === "speaker" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LayoutGrid, { className: "w-3.5 h-3.5 text-cyan-300" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "GALERI" })] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Maximize2, { className: "w-3.5 h-3.5 text-cyan-300" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "SPEAKER" })] })
+								})
+							]
+						})]
 					}),
-					viewMode === "speaker" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [stripItems.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "shrink-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 pr-16",
-						children: stripItems.map((item) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					viewMode === "speaker" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [visibleStripItems.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "shrink-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5",
+						children: visibleStripItems.map((item) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "shrink-0 w-28 sm:w-36 md:w-44 aspect-video",
 							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CustomParticipantTile, {
 								trackRef: item.trackRef,
@@ -47626,55 +47988,33 @@ function InCallWorkspace({ roomName, participantName, onUpdateParticipantName, l
 							mirrorLocal: cameraFacingMode === "user",
 							onTogglePin: () => setPinnedKey((prev) => prev === mainStageItem.key ? "" : mainStageItem.key)
 						}, mainStageItem.key)
-					})] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex-1 min-h-0 w-full relative",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: `grid gap-1.5 sm:gap-2 h-full w-full ${visibleGridItems.length <= 1 ? "grid-cols-1" : "grid-cols-2"}`,
-							children: visibleGridItems.map((item) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CustomParticipantTile, {
-								trackRef: item.trackRef,
-								participant: item.participant,
-								localGps,
-								localCallsign: participantName,
-								isPinned: pinnedKey === item.key,
-								mirrorLocal: cameraFacingMode === "user",
-								onTogglePin: () => {
-									setPinnedKey(item.key);
-									setViewMode("speaker");
-								}
+					})] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "flex-1 min-h-0 w-full relative overflow-y-auto no-scrollbar",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: `grid gap-1.5 sm:gap-2 h-full min-h-full w-full ${visibleGridItems.length <= 1 ? "grid-cols-1" : galleryDensity === 4 ? "grid-cols-2 auto-rows-fr" : galleryDensity === 9 ? "grid-cols-2 sm:grid-cols-3 auto-rows-fr" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 auto-rows-fr"}`,
+							children: visibleGridItems.map((item) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "min-h-[112px] h-full w-full",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CustomParticipantTile, {
+									trackRef: item.trackRef,
+									participant: item.participant,
+									localGps,
+									localCallsign: participantName,
+									compact: galleryDensity >= 9 && isMobileDevice,
+									isPinned: pinnedKey === item.key,
+									mirrorLocal: cameraFacingMode === "user",
+									onTogglePin: () => {
+										setPinnedKey(item.key);
+										setViewMode("speaker");
+									}
+								})
 							}, item.key))
-						}), sortedGridItems.length > MAX_TILES_PER_PAGE && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								onClick: () => setCurrentPage((prev) => Math.max(0, prev - 1)),
-								disabled: currentPage === 0,
-								className: "absolute left-2 top-1/2 -translate-y-1/2 z-20 p-2 rounded-full bg-slate-950/70 hover:bg-slate-900 disabled:opacity-25 border border-sky-300/45 text-sky-200 cursor-pointer",
-								title: "Halaman Sebelumnya",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, { className: "w-5 h-5 text-cyan-300" })
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								onClick: () => setCurrentPage((prev) => Math.min(totalPages - 1, prev + 1)),
-								disabled: currentPage >= totalPages - 1,
-								className: "absolute right-2 top-1/2 -translate-y-1/2 z-20 p-2 rounded-full bg-slate-950/70 hover:bg-slate-900 disabled:opacity-25 border border-sky-300/45 text-sky-200 cursor-pointer",
-								title: "Halaman Berikutnya",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-5 h-5 text-cyan-300" })
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20 px-2.5 py-0.5 rounded-full bg-slate-950/75 border border-sky-300/40 text-[10px] font-mono font-bold text-cyan-300",
-								children: [
-									"HAL ",
-									currentPage + 1,
-									"/",
-									totalPages
-								]
-							})
-						] })]
+						})
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 						className: "pointer-events-none absolute inset-0 z-10 flex items-center justify-center overflow-hidden",
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 							className: "text-sm sm:text-xl md:text-2xl font-extrabold tracking-[0.28em] text-sky-300 opacity-[0.06] uppercase select-none",
-							children: "CONFIDENTIAL - DISKOMLEKAU"
+							children: "CONFIDENTIAL - ZoomAU"
 						})
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RealTimeChatOverlay, {
@@ -47763,7 +48103,14 @@ function InCallWorkspace({ roomName, participantName, onUpdateParticipantName, l
 				onClose: () => setShowParticipantsModal(false),
 				roomName,
 				localGps,
-				localCallsign: participantName
+				localCallsign: participantName,
+				onPinParticipant: (identity) => {
+					const matched = sortedGridItems.find((i) => i.participant?.identity === identity);
+					if (matched) {
+						setPinnedKey(matched.key);
+						setViewMode("speaker");
+					}
+				}
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RenamePromptModal, {
 				isOpen: showRenameModal,
@@ -47792,7 +48139,7 @@ function InCallWorkspace({ roomName, participantName, onUpdateParticipantName, l
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "shrink-0 bg-slate-950 px-1.5 sm:px-3 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex justify-center z-40",
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "w-full max-w-2xl md:w-auto flex items-center justify-between md:justify-center gap-0.5 sm:gap-1.5 bg-slate-900/95 backdrop-blur-md border border-sky-300/25 rounded-2xl px-1.5 sm:px-3 py-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.65)]",
+					className: "w-full max-w-3xl sm:w-auto grid grid-cols-4 sm:flex sm:flex-wrap items-center justify-center gap-1 sm:gap-1.5 bg-slate-900/95 backdrop-blur-md border border-sky-300/25 rounded-2xl px-1.5 sm:px-3 py-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.65)]",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
@@ -47975,8 +48322,8 @@ function App() {
 	const handleShareVtcLink = (0, import_react.useCallback)(async () => {
 		if (!deepLinkUrl) return;
 		const sharePayload = {
-			title: "TACTICAL VIDCOMM DISKOMLEKAU",
-			text: `Undangan Rapat VTC Operasi — Room: ${cleanRoomParam} | Sandi: ${cleanSandiParam}`,
+			title: "ZoomAU",
+			text: `Undangan Rapat ZoomAU — Room: ${cleanRoomParam} | Sandi: ${cleanSandiParam}`,
 			url: deepLinkUrl
 		};
 		if (typeof navigator !== "undefined" && typeof navigator.share === "function") try {
@@ -48053,18 +48400,21 @@ function App() {
 		}
 		const tokenEndpointUrl = resolvedApiBase ? `${resolvedApiBase}${TOKEN_ENDPOINT_PATH}` : TOKEN_ENDPOINT_PATH;
 		const displayEndpointUrl = !resolvedApiBase && typeof window !== "undefined" ? `${window.location.origin}${TOKEN_ENDPOINT_PATH}` : tokenEndpointUrl;
+		const deviceId = getOrCreateDeviceId();
 		setIsLoading(true);
 		try {
 			const response = await fetch(tokenEndpointUrl, {
 				method: "POST",
 				headers: {
 					"Content-Type": "application/json",
-					Accept: "application/json"
+					Accept: "application/json",
+					"X-Device-Id": deviceId
 				},
 				body: JSON.stringify({
 					roomName: finalRoom,
 					participantName: finalCallsign,
 					displayName: finalCallsign,
+					deviceId,
 					metadata: initialMetadata,
 					sandi: finalSandi,
 					pwd: finalSandi
@@ -48185,8 +48535,8 @@ function App() {
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "flex items-center gap-2",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
-								className: "text-xs sm:text-base md:text-lg font-bold tracking-wider text-sky-300 truncate",
-								children: "TACTICAL VIDCOMM DISKOMLEKAU"
+								className: "text-sm sm:text-lg md:text-xl font-extrabold tracking-wider text-sky-300 truncate",
+								children: "ZoomAU"
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TniAuLogo, { className: "w-8 h-8 sm:w-9 sm:h-9 shrink-0" })]
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 							className: "text-[10px] sm:text-xs text-blue-400 tracking-widest truncate",
@@ -48230,7 +48580,7 @@ function App() {
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Shield, { className: "w-3.5 h-3.5 text-sky-300" }), "OTENTIKASI JARINGAN KOMANDO"]
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
 								className: "text-base sm:text-xl font-bold text-sky-300 tracking-wide mt-0.5",
-								children: "TERMINAL VIDCOMM OPERASI"
+								children: "TERMINAL RAPAT ZoomAU"
 							})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 								className: "flex items-center gap-2",
 								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Radio, { className: "w-6 h-6 text-blue-400 shrink-0" })
@@ -48436,7 +48786,7 @@ function App() {
 									"WSS/SRTP LiveKit Cloud",
 									encryptionPassphrase.trim() ? " · AES-256-GCM (DATA/FILE)" : ""
 								]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "DISKOMLEKAU · TNI AU" })]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ZoomAU · TNI AU" })]
 						})
 					]
 				})]
@@ -48447,10 +48797,38 @@ function App() {
 				token,
 				serverUrl,
 				connect: true,
+				options: {
+					adaptiveStream: true,
+					dynacast: true,
+					videoCaptureDefaults: {
+						resolution: VideoPresets.h360.resolution,
+						facingMode: "user"
+					},
+					audioCaptureDefaults: {
+						autoGainControl: true,
+						echoCancellation: true,
+						noiseSuppression: true
+					},
+					publishDefaults: {
+						simulcast: true,
+						dtx: true,
+						red: true,
+						videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360],
+						videoEncoding: {
+							maxBitrate: 35e4,
+							maxFramerate: 15
+						},
+						screenShareEncoding: {
+							maxBitrate: 12e5,
+							maxFramerate: 15
+						}
+					}
+				},
+				connectOptions: { autoSubscribe: false },
 				"data-lk-theme": "default",
 				onDisconnected: handleLeaveCall,
 				onError: (err) => {
-					console.error("[LiveKit Room Error]:", err);
+					console.error("[ZoomAU LiveKit Room Error]:", err);
 					setErrorMsg(err?.message || "Koneksi ke server LiveKit terputus.");
 				},
 				className: "!h-full !w-full !overflow-hidden flex flex-col",
@@ -48470,7 +48848,7 @@ function App() {
 			showQrModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4",
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "w-full max-w-sm bg-slate-900 border border-sky-300/50 rounded-2xl p-5 shadow-[0_0_45px_rgba(56,189,248,0.25)] flex flex-col items-center text-center gap-3.5",
+					className: "w-full max-w-sm max-h-[90dvh] overflow-y-auto bg-slate-900 border border-sky-300/50 rounded-2xl p-5 shadow-[0_0_45px_rgba(56,189,248,0.25)] flex flex-col items-center text-center gap-3.5",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "w-full flex items-center justify-between border-b border-sky-300/25 pb-2.5",
@@ -48566,7 +48944,7 @@ var AppErrorBoundary = class extends import_react.Component {
 	}
 	componentDidCatch(error) {
 		try {
-			console.error("[VIDCOMM ErrorBoundary]:", error);
+			console.error("[ZoomAU ErrorBoundary]:", error);
 		} catch {}
 	}
 	render() {
@@ -48600,7 +48978,7 @@ var AppErrorBoundary = class extends import_react.Component {
 							letterSpacing: "0.06em",
 							fontWeight: 700
 						},
-						children: "TACTICAL VIDCOMM DISKOMLEKAU"
+						children: "ZoomAU"
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 						style: {

@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  * FILE BACKEND: api/livekit-token.ts (Vercel Serverless Function & Express Route)
- * TACTICAL VIDCOMM DISKOMLEKAU — LiveKit Access Token Generator
+ * ZoomAU — LiveKit Access Token Generator (Multi-User Tanpa Batas Hardcoded)
  *
  * Environment Variables wajib di Vercel / Server (JANGAN taruh di frontend):
  * - LIVEKIT_URL
@@ -10,12 +10,14 @@
  * ============================================================================
  */
 
+import crypto from 'crypto';
 import { AccessToken } from 'livekit-server-sdk';
 
 type ApiRequest = {
   method?: string;
   query?: Record<string, unknown>;
   body?: unknown;
+  headers?: Record<string, string | string[] | undefined>;
 };
 
 type ApiResponse = {
@@ -28,9 +30,13 @@ type ApiResponse = {
 function setCorsAndJsonHeaders(res: ApiResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Accept');
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'Content-Type, Authorization, Accept, X-Device-Id'
+  );
   res.setHeader('Access-Control-Max-Age', '86400');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
 }
 
 function getQueryParam(
@@ -44,6 +50,16 @@ function getQueryParam(
   return typeof value === 'string' ? value : undefined;
 }
 
+function getHeaderParam(
+  headers: Record<string, string | string[] | undefined> | undefined,
+  key: string
+): string | undefined {
+  if (!headers) return undefined;
+  const val = headers[key] ?? headers[key.toLowerCase()];
+  if (Array.isArray(val)) return val[0];
+  return typeof val === 'string' ? val : undefined;
+}
+
 function parseBody(req: ApiRequest): Record<string, unknown> {
   if (req.method === 'GET') {
     return {
@@ -53,6 +69,7 @@ function parseBody(req: ApiRequest): Record<string, unknown> {
         getQueryParam(req.query, 'identity') ??
         getQueryParam(req.query, 'callsign'),
       displayName: getQueryParam(req.query, 'displayName') ?? getQueryParam(req.query, 'name'),
+      deviceId: getQueryParam(req.query, 'deviceId'),
       metadata: getQueryParam(req.query, 'metadata'),
       sandi: getQueryParam(req.query, 'sandi') ?? getQueryParam(req.query, 'pwd'),
     };
@@ -74,6 +91,31 @@ function parseBody(req: ApiRequest): Record<string, unknown> {
   return {};
 }
 
+/**
+ * Buat identity unik per perangkat agar peserta dengan callsign sama
+ * tidak saling mengeluarkan (kick) satu sama lain di LiveKit Cloud,
+ * sementara nama tampilan (displayName / callsign) tetap asli.
+ */
+function buildUniqueDeviceIdentity(displayCallsign: string, rawDeviceId?: string): string {
+  const safeBase = displayCallsign
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32) || 'peserta';
+
+  const cleanDevice = String(rawDeviceId || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]+/g, '')
+    .slice(0, 12);
+
+  const suffix = cleanDevice.length >= 4
+    ? cleanDevice.toLowerCase()
+    : crypto.randomBytes(4).toString('hex');
+
+  return `${safeBase}__${suffix}`;
+}
+
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   setCorsAndJsonHeaders(res);
 
@@ -92,15 +134,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const rawRoom = source.roomName ?? source.room;
     const rawParticipant = source.participantName ?? source.identity ?? source.callsign;
     const rawDisplayName = source.displayName ?? source.name;
+    const rawDeviceId = source.deviceId ?? getHeaderParam(req.headers, 'x-device-id');
     const rawMetadata = source.metadata;
     const rawSandi = source.sandi ?? source.pwd;
 
     const cleanRoom = String(rawRoom ?? '').trim();
-    const cleanIdentity = String(rawParticipant ?? '').trim();
+    const cleanCallsign = String(rawDisplayName ?? rawParticipant ?? '').trim();
 
-    if (!cleanRoom || !cleanIdentity) {
+    if (!cleanRoom || !cleanCallsign) {
       return res.status(400).json({
-        error: 'Parameter roomName dan participantName (callsign/identity) wajib diisi.',
+        error: 'Parameter roomName dan participantName (callsign) wajib diisi.',
       });
     }
 
@@ -114,7 +157,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       }
     }
 
-    const livekitUrl = (process.env.LIVEKIT_URL || process.env.VITE_LIVEKIT_URL || '').trim();
+    const livekitUrl = (process.env.LIVEKIT_URL || '').trim();
     const apiKey = (process.env.LIVEKIT_API_KEY || '').trim();
     const apiSecret = (process.env.LIVEKIT_API_SECRET || '').trim();
 
@@ -126,21 +169,26 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       });
     }
 
-    const initialName = String(rawDisplayName ?? '').trim() || cleanIdentity;
+    const uniqueIdentity = buildUniqueDeviceIdentity(
+      String(rawParticipant ?? cleanCallsign),
+      typeof rawDeviceId === 'string' ? rawDeviceId : undefined
+    );
+
     const initialMetadata =
       typeof rawMetadata === 'string' && rawMetadata.trim()
         ? rawMetadata
         : rawMetadata && typeof rawMetadata === 'object'
         ? JSON.stringify(rawMetadata)
-        : undefined;
+        : JSON.stringify({ callsign: cleanCallsign });
 
     const at = new AccessToken(apiKey, apiSecret, {
-      identity: cleanIdentity,
-      name: initialName,
+      identity: uniqueIdentity,
+      name: cleanCallsign,
       metadata: initialMetadata,
       ttl: '6h',
     });
 
+    // Tanpa pembatas jumlah peserta hardcoded; kapasitas mengikuti paket LiveKit Cloud
     at.addGrant({
       roomJoin: true,
       room: cleanRoom,
@@ -157,10 +205,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       url: livekitUrl,
       serverUrl: livekitUrl,
       roomName: cleanRoom,
-      participantName: cleanIdentity,
+      participantName: cleanCallsign,
+      identity: uniqueIdentity,
     });
   } catch (error) {
-    console.error('[VIDCOMM LIVEKIT TOKEN ERROR]:', error);
+    console.error('[ZoomAU LIVEKIT TOKEN ERROR]:', error);
     return res.status(500).json({
       error: 'Gagal membuat AccessToken LiveKit.',
       details: error instanceof Error ? error.message : 'Unknown error',

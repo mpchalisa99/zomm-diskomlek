@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'id.mil.tniau.diskomlekau.vidcomm',
-  appName: 'VIDCOMM DISKOMLEKAU',
+  appName: 'ZoomAU',
   webDir: 'dist',
   server: {
     androidScheme: 'https',
